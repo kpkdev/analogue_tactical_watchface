@@ -672,15 +672,9 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var xform = new Graphics.AffineTransform();
         xform.rotate(deltaDeg * Math.PI / 180.0);
         xform.translate(-anchorX, -anchorY);
-        // MIP displays quantise alpha heavily; point sampling keeps the clean
-        // binary sprite edge from becoming a speckled filter halo.
-        var filter = Graphics.FILTER_MODE_BILINEAR;
-        if (_w <= 280) {
-            filter = Graphics.FILTER_MODE_POINT;
-        }
         dc.drawBitmap2(_cx, _cy, bmp, {
             :transform => xform,
-            :filterMode => filter
+            :filterMode => Graphics.FILTER_MODE_BILINEAR
         });
     }
 

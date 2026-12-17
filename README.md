@@ -23,8 +23,9 @@ procedural approximation.
   artwork in rotation-safe square crops centred on the dial pivot, so the
   full hand shape survives every rotation angle. Downscaling uses
   premultiplied alpha, and the MIP (260/280px) sprites use a clean solid
-  alpha edge plus point-filtered rotation to eliminate speckles from
-  quantised partial alpha. Their base angles were measured from the artwork.
+  alpha edge before bilinear rotation, avoiding speckles from quantised
+  partial alpha while keeping the rotated edges smooth. Their base angles
+  were measured from the artwork.
 - **Live hands** — hour/minute/second angles follow the watch clock; the second
   hand runs at 1 Hz. The supplied artwork is not rotated or repainted by hand.
 - **Battery icon** — the supplied icon is retained; the unused part of its
