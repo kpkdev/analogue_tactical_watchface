@@ -187,8 +187,8 @@ def hand(angle, length, tail, neck_w, neck_at, sh_w, sh_at, tip,
         d.polygon(world, fill=fill)
 
 
-hand((hh % 12 + mm / 60.0) * 30, R * 0.52, R * 0.06, S * 0.011, S * 0.14,
-     S * 0.024, S * 0.32, R * 0.52, S * 0.006, S * 0.16, S * 0.013, R * 0.44)
+hand((hh % 12 + mm / 60.0) * 30, R * 0.52, R * 0.06, S * 0.013, S * 0.15,
+     S * 0.030, S * 0.32, R * 0.52, S * 0.002, S * 0.16, S * 0.024, R * 0.45)
 hand((mm + ss / 60.0) * 6, R * 0.77, R * 0.06, S * 0.010, S * 0.18,
      S * 0.020, S * 0.36, R * 0.77, S * 0.005, S * 0.20, S * 0.011, R * 0.66)
 
@@ -213,9 +213,9 @@ d.line([la, lb], fill=C["pri"], width=max(2, int(S * 0.012)))
 ra, rb = pt(R * 0.64), pt(R * 0.84)
 d.line([ra, rb], fill=C["red"], width=max(2, int(S * 0.006)))
 
-hub = S * 0.030
+hub = S * 0.032
 d.ellipse([cx - hub, cy - hub, cx + hub, cy + hub], fill=C["body"])
-d.ellipse([cx - S * 0.013, cy - S * 0.013, cx + S * 0.013, cy + S * 0.013], fill=C["bg"])
+d.ellipse([cx - S * 0.016, cy - S * 0.016, cx + S * 0.016, cy + S * 0.016], fill=C["bg"])
 
 img.save(OUT)
 print("wrote", OUT)

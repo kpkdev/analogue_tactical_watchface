@@ -584,10 +584,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var minAng = (ct.min + ct.sec / 60.0) * 6.0;
         var secAng = ct.sec * 6.0;
 
-        // hour hand: slim gunmetal syringe body, lume inlay, gunmetal point
+        // hour hand: gunmetal syringe body (narrow neck to ~30% of length,
+        // broad shoulder at ~62%, pointed tip) with a fat kite lume inlay:
+        // pointed at 0.16R, widest at the shoulder station, point at 0.45R
         drawHand(dc, cx, cy, hourAng, R * 0.52, R * 0.06,
-                 s * 0.011, s * 0.14, s * 0.024, s * 0.32, R * 0.52,
-                 s * 0.006, s * 0.16, s * 0.013, R * 0.44, col(_body), col(_pri));
+                 s * 0.013, s * 0.15, s * 0.030, s * 0.32, R * 0.52,
+                 s * 0.002, s * 0.16, s * 0.024, R * 0.45, col(_body), col(_pri));
         // minute hand
         drawHand(dc, cx, cy, minAng, R * 0.77, R * 0.06,
                  s * 0.010, s * 0.18, s * 0.020, s * 0.36, R * 0.77,
@@ -616,9 +618,9 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
         // compact centre hub: gunmetal ring, dark hole
         dc.setColor(col(_body), _bg);
-        dc.fillCircle(cx, cy, s * 0.030);
+        dc.fillCircle(cx, cy, s * 0.032);
         dc.setColor(_bg, _bg);
-        dc.fillCircle(cx, cy, s * 0.013);
+        dc.fillCircle(cx, cy, s * 0.016);
     }
 
     // Syringe hand: gunmetal body polygon + lume inlay polygon, both rotated
