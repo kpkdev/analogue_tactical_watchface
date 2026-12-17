@@ -2,8 +2,8 @@
 <resources xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <!-- Native watch-face editor complication slots.
          1 = date window (default: weekday + day of month)
-         2 = UTC sub-dial (default: Battery, representing the battery row
-             inside the UTC sub-dial; any other type replaces the sub-dial)
+         2 = sub-dial (default: Battery; the whole sub-dial shows the
+             selected complication's label and value)
          3 = sun readout (default: Sunset; Sunrise/Sunset keep the original
              next-sun-event readout)
          Each slot lists all built-in Garmin complication types. -->

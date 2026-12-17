@@ -7,7 +7,7 @@ source: the packaged resources are already generated in resources*/.
 
 Usage:
     python tools/render_mockup.py [size] [out.png]
-        [--time HH:MM[:SS]] [--date "THU 17"] [--utc HH:MM]
+        [--time HH:MM[:SS]] [--date "THU 17"]
         [--battery 98] [--sun "SUNSET 16:53"] [--no-seconds]
 """
 
@@ -47,6 +47,13 @@ def paste_text(img, field, text, size):
     cx = int(round(spec["center"][0] * scale))
     cy = int(round(spec["center"][1] * scale))
     img.paste(color, (cx - mask.width // 2, cy - mask.height // 2), mask)
+
+
+def paste_text_at(img, text, size, center):
+    mask = text_mask(text, size)
+    color = Image.new("RGB", mask.size, INK)
+    img.paste(color, (int(round(center[0])) - mask.width // 2,
+                       int(round(center[1])) - mask.height // 2), mask)
 
 
 def load_background(size):
@@ -108,7 +115,6 @@ def main():
     ap.add_argument("out", nargs="?", default="build/mockup.png")
     ap.add_argument("--time", default="11:20:45")
     ap.add_argument("--date", default="THU 17")
-    ap.add_argument("--utc", default="09:20")
     ap.add_argument("--battery", type=int, default=98)
     ap.add_argument("--sun", default="SUNSET 16:53")
     ap.add_argument("--no-seconds", action="store_true")
@@ -130,8 +136,16 @@ def main():
         draw.rectangle((bx0 + used, by0, bx1, by1), fill=D.BATTERY_BG)
 
     paste_text(img, "date", args.date, size)
-    paste_text(img, "utc", args.utc, size)
-    paste_text(img, "battery", "%d%%" % level, size)
+    # The sub-dial is a single complication; show the default Battery selection.
+    for x, y, w, h in ((460.69, 628.01, 102.62, 49.08),
+                        (431.69, 745.13, 165.09, 50.2)):
+        draw.rectangle((int(round(x * scale)), int(round(y * scale)),
+                        int(round((x + w) * scale)), int(round((y + h) * scale))),
+                       fill=D.BATTERY_BG)
+    paste_text_at(img, "BAT", D.FONT_METRICS[size]["sun"],
+                  (512.0 * scale, 651.99 * scale))
+    paste_text_at(img, "%d%%" % level, D.FONT_METRICS[size]["date"],
+                  (512.0 * scale, 711.11 * scale))
     paste_text(img, "sun", args.sun, size)
 
     img = img.convert("RGBA")
@@ -150,8 +164,8 @@ def main():
         out = D.ROOT / out
     out.parent.mkdir(parents=True, exist_ok=True)
     img.convert("RGB").save(out)
-    print("wrote %s (%dx%d) %s UTC %s %d%% %s" %
-          (out, size, size, args.time, args.utc, level, args.sun))
+    print("wrote %s (%dx%d) %s BAT %d%% %s" %
+          (out, size, size, args.time, level, args.sun))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 // Analogue Tactical — artwork-driven watch face for the fenix 8 family.
 //
 // The static dial, compass markers, numerals, labels and icons come straight
-// from the supplied 1024px artwork.  Only the live values (date, UTC time,
-// battery percentage and next sun event) are drawn with the Garmin
+// from the supplied 1024px artwork.  Only the live values (date, sub-dial
+// complication and next sun event) are drawn with the Garmin
 // Roboto Condensed system vector font.  The supplied hour,
 // minute and second hand artwork is rotated around the dial centre.
 
@@ -33,14 +33,6 @@ const UTC_X = 512.0;
 const UTC_Y = 711.11;
 const SUN_X = 518.69;
 const SUN_Y = 374.24;
-const BATTERY_X = 545.46;
-const BATTERY_Y = 771.35;
-
-// Battery fill rectangle in the supplied icon (design-space coordinates).
-const BATTERY_FILL_X0 = 447.30;
-const BATTERY_FILL_X1 = 485.23;
-const BATTERY_FILL_Y0 = 761.86;
-const BATTERY_FILL_Y1 = 781.94;
 
 // Native watch-face editor complication slot ids (see resources/configs/watchface.xml).
 const SLOT_DATE = 1;
@@ -166,15 +158,14 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _minuteHand;
     private var _secondHand;
     private var _fDate;
-    private var _fUtc;
     private var _fSun;
-    private var _fBattery;
 
-    // No selection for the base slots means: original date, UTC sub-dial
-    // (with battery), and the original next-sun-event readout.
+    // Selected complication ids for the date window, sub-dial and sun row.
+    // The native editor supplies the defaults for each slot.
     private var _slotDateId = null;
     private var _slotSubId = null;
     private var _slotSunId = null;
+    private var _batteryId = null;
     private var _sunriseId = null;
     private var _sunsetId = null;
 
@@ -196,31 +187,22 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _secondHand = WatchUi.loadResource(Rez.Drawables.SecondHand);
         // Garmin's Roboto Condensed system vector font, sized per screen.
         var dateSize = 32;
-        var utcSize = 34;
         var sunSize = 26;
-        var batterySize = 26;
         if (_w == 416) {
             dateSize = 29;
-            utcSize = 31;
             sunSize = 24;
-            batterySize = 24;
         } else if (_w == 260) {
             dateSize = 18;
-            utcSize = 19;
             sunSize = 15;
-            batterySize = 15;
         } else if (_w == 280) {
             dateSize = 20;
-            utcSize = 21;
             sunSize = 16;
-            batterySize = 16;
         }
         _fDate = vectorFont(dateSize);
-        _fUtc = vectorFont(utcSize);
         _fSun = vectorFont(sunSize);
-        _fBattery = vectorFont(batterySize);
 
         try {
+            _batteryId = new Complications.Id(Complications.COMPLICATION_TYPE_BATTERY);
             _sunriseId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNRISE);
             _sunsetId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNSET);
         } catch (ex instanceof Lang.Exception) {
@@ -240,6 +222,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         if (settings != null) {
             applyWatchFaceConfig(settings);
         } else {
+            _slotSubId = _batteryId;
             subscribeActiveComplications();
         }
     }
@@ -271,6 +254,9 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
 
         _slotDateId = dateId;
+        if (subId == null) {
+            subId = _batteryId;
+        }
         _slotSubId = subId;
         _slotSunId = sunId;
         subscribeActiveComplications();
@@ -435,50 +421,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    function drawUtcTime(dc as Dc) as Void {
-        var secs = Time.now().value() % 86400;
-        if (secs < 0) {
-            secs = secs + 86400;
-        }
-        var hh = Math.floor(secs / 3600) as Number;
-        var mm = Math.floor((secs - hh * 3600) / 60) as Number;
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(UTC_X * _k),
-                    Math.round(UTC_Y * _k),
-                    _fUtc, pad2(hh) + ":" + pad2(mm),
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-    }
-
-    function drawBattery(dc as Dc) as Void {
-        var level = batteryLevel();
-
-        // The supplied icon is drawn full.  For lower readings, paint the
-        // unused part of the interior with the local dial colour so the fill
-        // still communicates the actual battery level.
-        if (level < 98) {
-            var x0 = Math.round(BATTERY_FILL_X0 * _k);
-            var x1 = Math.round(BATTERY_FILL_X1 * _k);
-            var y0 = Math.round(BATTERY_FILL_Y0 * _k);
-            var y1 = Math.round(BATTERY_FILL_Y1 * _k);
-            var used = Math.round((x1 - x0) * level / 100.0);
-            if (used < 0) {
-                used = 0;
-            }
-            if (used > x1 - x0) {
-                used = x1 - x0;
-            }
-            var cut = x0 + used;
-            dc.setColor(FACE_BG, FACE_BG);
-            dc.fillRectangle(cut, y0, x1 - cut, y1 - y0);
-        }
-
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(BATTERY_X * _k),
-                    Math.round(BATTERY_Y * _k),
-                    _fBattery, level.toString() + "%",
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-    }
-
     function drawSunReadout(dc as Dc) as Void {
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(SUN_X * _k),
@@ -505,10 +447,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function drawSubdialSlot(dc as Dc) as Void {
-        if (_slotSubId == null or
-            _slotSubId.getType() == Complications.COMPLICATION_TYPE_BATTERY) {
-            drawUtcTime(dc);
-            drawBattery(dc);
+        if (_slotSubId == null) {
             return;
         }
 
@@ -516,8 +455,8 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var label = complicationLabel(comp);
         var value = complicationValue(_slotSubId, comp);
 
-        // A different complication replaces the default UTC layout, so hide
-        // the static UTC label and the original battery row in the sub-dial.
+        // Hide the printed UTC label and the original battery row; every
+        // selected sub-dial complication gets its own label and single value.
         dc.setColor(FACE_BG, FACE_BG);
         fillDesignRect(dc, 460.69, 628.01, 102.62, 49.08);
         fillDesignRect(dc, 431.69, 745.13, 165.09, 50.2);
@@ -679,20 +618,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     // ------------------------------------------------------------- helpers
-
-    function batteryLevel() as Number {
-        try {
-            var st = System.getSystemStats();
-            if (st != null) {
-                var b = st.battery;
-                if (b != null and b >= 0 and b <= 100) {
-                    return (b + 0.5).toNumber();
-                }
-            }
-        } catch (ex instanceof Lang.Exception) {
-        }
-        return 0;
-    }
 
     function weekdayAbbr(d as Number) as String {
         if (d < 1 or d > 7) {

@@ -18,8 +18,8 @@ procedural approximation.
 - **Corrected 24-hour label** — the supplied ring had `18` above the 7
   where it should read `19`; the production background now uses the matching
   `9` glyph from the large numeral 9 in the same artwork.
-- **Live values** — date (`THU 17`), UTC (`09:20`), battery percentage and the
-  next sun event are redrawn with Garmin's built-in **Roboto Condensed**
+- **Live values** — the date, selected sub-dial complication and next sun event
+  are redrawn with Garmin's built-in **Roboto Condensed**
   Regular system vector font. Its size is fitted to the reference lettering
   at each screen resolution, so the data text stays lighter than the artwork.
 - **Supplied hands** — hour, minute and second hands are the supplied alpha
@@ -34,14 +34,12 @@ procedural approximation.
   angles were measured from the artwork.
 - **Live hands** — hour/minute/second angles follow the watch clock; the second
   hand runs at 1 Hz. The supplied artwork is not rotated or repainted by hand.
-- **Battery icon** — the supplied icon is retained; the unused part of its
-  interior is masked for battery levels below 98%.
 - **Sun readout** — reads the Connect IQ sunrise/sunset complications and
   shows whichever event is next. If no value is available yet it draws
   `SUNSET --:--` in the same lettering.
-- **Configurable complications** — the date window, UTC sub-dial and sun row
+- **Configurable complications** — the date window, sub-dial and sun row
   are three native watch-face editor complication slots. Their defaults are
-  the original date, UTC/battery sub-dial and next-sun-event readout.
+  the original date, Battery and next-sun-event readout.
 
 The supplied reference and source layers are kept in [`art_source/`](art_source)
 and are not packaged; only the generated, screen-sized resources are compiled
@@ -96,8 +94,8 @@ python tools/render_mockup.py 454 build/mockup_454.png
 ```
 
 The default sample state mirrors the reference (`11:20:45`, `THU 17`,
-`09:20`, `98%`, `SUNSET 16:53`). Pass other values with `--time` (HH:MM[:SS]),
-`--date`, `--utc`, `--battery` and `--sun`.
+`BAT 98%`, `SUNSET 16:53`). Pass other values with `--time` (HH:MM[:SS]),
+`--date`, `--battery` and `--sun`.
 
 ## Regenerating artwork and fonts
 
@@ -126,14 +124,14 @@ The fēnix 8 native **Edit Watch Face** editor exposes three data fields:
 | Slot | Default selected type | Default display |
 | --- | --- | --- |
 | 1 — date window | Day of Week (`WEEKDAY_MONTHDAY`) | `THU 17` |
-| 2 — UTC sub-dial | Battery | `UTC 09:20` + `98%` battery row |
+| 2 — sub-dial | Battery | `BAT` / `98%` |
 | 3 — sun row | Sunset | `SUNSET 16:53` / next sun event |
 
 Every slot lists the built-in Garmin complication types. Choosing a different
 type replaces that field: the date window shows the value, the sub-dial shows
 the complication's short label and value, and the sun row shows its label and
-value. Choose the default type shown above to return a slot to the original
-look (slot 2's Battery default keeps the whole UTC + battery sub-dial).
+value. The sub-dial is always a single complication: its default Battery
+selection shows only the battery percentage, with no UTC time mixed in.
 
 The configuration uses the standard Connect IQ watch-face configuration API
 (`resources/configs/watchface.xml`), so it works with the on-device editor
