@@ -16,14 +16,15 @@ procedural approximation.
   The remaining dial is then scaled back up from the 918px cut-out to fill
   the full screen; live text, hand sprites and hit areas scale with it.
 - **Live values** — date (`THU 17`), UTC (`09:20`), battery percentage and the
-  next sun event are redrawn in calibrated Barlow Condensed Regular
-  bitmap fonts. Font size, tracking, colour and baseline were fitted against
-  the reference lettering at each screen resolution; all live data text uses
-  Regular so it does not overpower the artwork.
+  next sun event are redrawn with Garmin's built-in **Roboto Condensed**
+  Regular system vector font. Its size is fitted to the reference lettering
+  at each screen resolution, so the data text stays lighter than the artwork.
 - **Supplied hands** — hour, minute and second hands are the supplied alpha
   artwork in rotation-safe square crops centred on the dial pivot, so the
-  full hand shape survives every rotation angle. Their base angles were
-  measured from the artwork.
+  full hand shape survives every rotation angle. Downscaling uses
+  premultiplied alpha, and the MIP (260/280px) sprites use a clean solid
+  alpha edge plus point-filtered rotation to eliminate speckles from
+  quantised partial alpha. Their base angles were measured from the artwork.
 - **Live hands** — hour/minute/second angles follow the watch clock; the second
   hand runs at 1 Hz. The supplied artwork is not rotated or repainted by hand.
 - **Battery icon** — the supplied icon is retained; the unused part of its
@@ -99,13 +100,12 @@ NumPy):
 
 ```sh
 python tools/build_art.py   # cleaned base + cropped hands for all sizes
-python tools/gen_fonts.py   # per-resolution Barlow BMFont atlases
 ```
 
 `tools/build_art.py` erases only the four sample value strings from the base
 by fitting the local dial texture, then scales the artwork with Lanczos.
-`tools/gen_fonts.py` bakes the fitted text metrics from `tools/design_spec.py`.
-`tools/render_mockup.py` uses the same design spec.
+`tools/render_mockup.py` uses the same design spec; the offline preview uses
+the bundled Roboto Condensed Regular TTF to match Garmin's system vector font.
 
 The earlier procedural drawing code, extra themes and unrelated design options
 were removed: the face is locked to the supplied design. Tapping the face opens
@@ -142,6 +142,10 @@ sleep and stops the second hand. On MIP devices the normal full face is kept
 
 ## Font licence
 
-Barlow Condensed is licensed under the SIL Open Font License 1.1. The licence
-text is included in [`art_source/fonts/OFL.txt`](art_source/fonts/OFL.txt) and
-[`resources/fonts/OFL-BarlowCondensed.txt`](resources/fonts/OFL-BarlowCondensed.txt).
+The watch face uses Garmin's built-in Roboto Condensed system vector font.
+The offline preview bundles Roboto Condensed Regular, licensed under the SIL
+Open Font License 1.1 — see
+[`art_source/fonts/RobotoCondensed-OFL.txt`](art_source/fonts/RobotoCondensed-OFL.txt).
+The originally supplied Barlow Condensed TTFs remain in `art_source/fonts/`
+as design-reference material under their own OFL licence
+([`art_source/fonts/OFL.txt`](art_source/fonts/OFL.txt)).

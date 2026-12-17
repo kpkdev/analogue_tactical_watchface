@@ -78,7 +78,7 @@ def make_view_base(base):
     return dial.resize((int(D.DESIGN), int(D.DESIGN)), Image.Resampling.LANCZOS)
 
 
-def resize_rgba(im, width, height):
+def resize_rgba(im, width, height, harden_alpha=False):
     """Premultiplied-alpha Lanczos resize, avoiding dark fringes on the hands."""
     arr = np.asarray(im.convert("RGBA")).astype(np.float64) / 255.0
     rgb = arr[:, :, :3] * arr[:, :, 3:4]
@@ -87,6 +87,10 @@ def resize_rgba(im, width, height):
     a_im = Image.fromarray(np.uint8(np.clip(alpha * 255.0 + 0.5, 0, 255)))
     rgb_r = np.asarray(rgb_im.resize((width, height), Image.Resampling.LANCZOS)).astype(np.float64) / 255.0
     a_r = np.asarray(a_im.resize((width, height), Image.Resampling.LANCZOS)).astype(np.float64) / 255.0
+    if harden_alpha:
+        # MIP displays quantise alpha hard; faint Lanczos edge pixels otherwise
+        # appear as speckles around the rotating hand bitmaps.
+        a_r = np.where(a_r >= 0.5, 1.0, 0.0)
     out = np.zeros((height, width, 4), dtype=np.float64)
     nz = a_r > 0
     out[:, :, :3][nz] = np.clip(rgb_r[nz] / a_r[nz, None], 0.0, 1.0)
@@ -122,7 +126,7 @@ def build_hands(width):
         out_h = max(1, int(round((y1 - y0) * width / dial_design)))
         if out_w < 1 or out_h < 1:
             raise RuntimeError("empty hand crop for %s" % spec["file"])
-        resized = resize_rgba(crop, out_w, out_h)
+        resized = resize_rgba(crop, out_w, out_h, width <= 280)
         resized.save(target / (spec["file"].replace("_hand.webp", "_hand.png")), optimize=True)
         print("  %-6s %dx%d" % (spec["id"], out_w, out_h))
 

@@ -10,9 +10,13 @@ of truth. They are not compiled directly.
 | `minute_hand.webp` | 1024×1024 minute-hand layer in its supplied orientation |
 | `second_hand.webp` | 1024×1024 second-hand layer in its supplied orientation |
 | `reference.webp` | supplied full 1024×1024 reference composition |
-| `fonts/BarlowCondensed-*.ttf` | supplied Barlow Condensed Regular, SemiBold and Bold |
+| `fonts/BarlowCondensed-*.ttf` | originally supplied Barlow Condensed Regular, SemiBold and Bold (design reference only) |
 | `fonts/OFL.txt` | Barlow Condensed SIL OFL 1.1 licence |
+| `fonts/RobotoCondensed-Regular.ttf` | Roboto Condensed for the offline preview (matches the Garmin system vector font) |
+| `fonts/RobotoCondensed-OFL.txt` | Roboto Condensed SIL OFL 1.1 licence |
 
 `tools/build_art.py` builds the cleaned background and hand crops for each
-screen size. `tools/gen_fonts.py` generates Barlow BMFont atlases from the
-supplied TTFs. The 1024×1024 reference is kept for visual comparison only.
+screen size. The live watch-face text uses Garmin's built-in Roboto Condensed
+system vector font; `tools/render_mockup.py` uses the bundled Roboto Condensed
+TTF for a close offline match. The 1024×1024 reference is kept for visual
+comparison only.

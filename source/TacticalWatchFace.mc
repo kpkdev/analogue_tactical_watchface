@@ -2,8 +2,8 @@
 //
 // The static dial, compass markers, numerals, labels and icons come straight
 // from the supplied 1024px artwork.  Only the live values (date, UTC time,
-// battery percentage and next sun event) are drawn with Barlow Condensed
-// bitmap fonts calibrated to the reference lettering.  The supplied hour,
+// battery percentage and next sun event) are drawn with the Garmin
+// Roboto Condensed system vector font.  The supplied hour,
 // minute and second hand artwork is rotated around the dial centre.
 
 import Toybox.Application;
@@ -169,10 +169,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _fUtc;
     private var _fSun;
     private var _fBattery;
-    private var _dateTrack = 2;
-    private var _utcTrack = 1;
-    private var _sunTrack = 1;
-    private var _batteryTrack = 2;
 
     // No selection for the base slots means: original date, UTC sub-dial
     // (with battery), and the original next-sun-event readout.
@@ -198,34 +194,31 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _hourHand = WatchUi.loadResource(Rez.Drawables.HourHand);
         _minuteHand = WatchUi.loadResource(Rez.Drawables.MinuteHand);
         _secondHand = WatchUi.loadResource(Rez.Drawables.SecondHand);
-        _fDate = WatchUi.loadResource(Rez.Fonts.DateFont);
-        _fUtc = WatchUi.loadResource(Rez.Fonts.UtcFont);
-        _fSun = WatchUi.loadResource(Rez.Fonts.SunFont);
-        _fBattery = WatchUi.loadResource(Rez.Fonts.BatteryFont);
-
-        // Extra per-glyph tracking of the fonts generated for each screen.
+        // Garmin's Roboto Condensed system vector font, sized per screen.
+        var dateSize = 32;
+        var utcSize = 34;
+        var sunSize = 26;
+        var batterySize = 26;
         if (_w == 416) {
-            _dateTrack = 2;
-            _utcTrack = 2;
-            _sunTrack = 1;
-            _batteryTrack = 1;
+            dateSize = 29;
+            utcSize = 31;
+            sunSize = 24;
+            batterySize = 24;
         } else if (_w == 260) {
-            _dateTrack = 0;
-            _utcTrack = 1;
-            _sunTrack = 1;
-            _batteryTrack = 0;
+            dateSize = 18;
+            utcSize = 19;
+            sunSize = 15;
+            batterySize = 15;
         } else if (_w == 280) {
-            _dateTrack = 1;
-            _utcTrack = 1;
-            _sunTrack = 1;
-            _batteryTrack = 0;
-        } else {
-            // 454px AMOLED devices
-            _dateTrack = 1;
-            _utcTrack = 1;
-            _sunTrack = 2;
-            _batteryTrack = 1;
+            dateSize = 20;
+            utcSize = 21;
+            sunSize = 16;
+            batterySize = 16;
         }
+        _fDate = vectorFont(dateSize);
+        _fUtc = vectorFont(utcSize);
+        _fSun = vectorFont(sunSize);
+        _fBattery = vectorFont(batterySize);
 
         try {
             _sunriseId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNRISE);
@@ -436,7 +429,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var wd = info.day_of_week as Number;
         var txt = weekdayAbbr(wd) + " " + (info.day as Number).toString();
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(DATE_X * _k + _dateTrack / 2.0),
+        dc.drawText(Math.round(DATE_X * _k),
                     Math.round(DATE_Y * _k),
                     _fDate, txt,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -450,7 +443,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var hh = Math.floor(secs / 3600) as Number;
         var mm = Math.floor((secs - hh * 3600) / 60) as Number;
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(UTC_X * _k + _utcTrack / 2.0),
+        dc.drawText(Math.round(UTC_X * _k),
                     Math.round(UTC_Y * _k),
                     _fUtc, pad2(hh) + ":" + pad2(mm),
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -480,7 +473,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
 
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(BATTERY_X * _k + _batteryTrack / 2.0),
+        dc.drawText(Math.round(BATTERY_X * _k),
                     Math.round(BATTERY_Y * _k),
                     _fBattery, level.toString() + "%",
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -488,7 +481,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function drawSunReadout(dc as Dc) as Void {
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(SUN_X * _k + _sunTrack / 2.0),
+        dc.drawText(Math.round(SUN_X * _k),
                     Math.round(SUN_Y * _k),
                     _fSun, sunReadout(),
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -505,7 +498,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var comp = getComplication(_slotDateId);
         var txt = fitText(dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(DATE_X * _k + _dateTrack / 2.0),
+        dc.drawText(Math.round(DATE_X * _k),
                     Math.round(DATE_Y * _k),
                     _fDate, txt,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -532,13 +525,13 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
             var l = fitText(dc, label, _fSun, 200.78 * _k);
-            dc.drawText(Math.round(UTC_X * _k + _sunTrack / 2.0),
+            dc.drawText(Math.round(UTC_X * _k),
                         Math.round(651.99 * _k),
                         _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         var v = fitText(dc, value, _fDate, 211.94 * _k);
-        dc.drawText(Math.round(UTC_X * _k + _dateTrack / 2.0),
+        dc.drawText(Math.round(UTC_X * _k),
                     Math.round(UTC_Y * _k),
                     _fDate, v,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -565,7 +558,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
         txt = fitText(dc, txt, _fSun, 368.1 * _k);
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(Math.round(SUN_X * _k + _sunTrack / 2.0),
+        dc.drawText(Math.round(SUN_X * _k),
                     Math.round(SUN_Y * _k),
                     _fSun, txt,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -575,6 +568,22 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         dc.fillRectangle(Math.round(x * _k), Math.round(y * _k),
                          Math.max(1, Math.round(w * _k)),
                          Math.max(1, Math.round(h * _k)));
+    }
+
+    // Garmin's own Roboto Condensed (regular weight) vector font.  Keep a
+    // built-in fallback so an unavailable font can never crash the face.
+    function vectorFont(size as Number) {
+        try {
+            var f = Graphics.getVectorFont({
+                :face => "RobotoCondensedRegular",
+                :size => size
+            });
+            if (f != null) {
+                return f;
+            }
+        } catch (ex instanceof Lang.Exception) {
+        }
+        return Graphics.FONT_SYSTEM_XTINY;
     }
 
     function fitText(dc as Dc, text as String, font, maxWidth as Number) as String {
@@ -663,9 +672,15 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var xform = new Graphics.AffineTransform();
         xform.rotate(deltaDeg * Math.PI / 180.0);
         xform.translate(-anchorX, -anchorY);
+        // MIP displays quantise alpha heavily; point sampling keeps the clean
+        // binary sprite edge from becoming a speckled filter halo.
+        var filter = Graphics.FILTER_MODE_BILINEAR;
+        if (_w <= 280) {
+            filter = Graphics.FILTER_MODE_POINT;
+        }
         dc.drawBitmap2(_cx, _cy, bmp, {
             :transform => xform,
-            :filterMode => Graphics.FILTER_MODE_BILINEAR
+            :filterMode => filter
         });
     }
 

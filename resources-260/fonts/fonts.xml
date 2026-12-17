@@ -1,9 +1,0 @@
-<?xml version="1.0"?>
-<resources xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <fonts>
-        <font id="DateFont" filename="date.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -:.%/" />
-        <font id="UtcFont" filename="utc.fnt" filter="0123456789:" />
-        <font id="SunFont" filename="sun.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789: -.%/" />
-        <font id="BatteryFont" filename="battery.fnt" filter="0123456789%" />
-    </fonts>
-</resources>

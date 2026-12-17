@@ -38,10 +38,8 @@ OUTER_BEZEL_FEATHER = 1.5
 FILL_SCALE = DESIGN / (2.0 * OUTER_BEZEL_CUT_RADIUS)
 
 
-# Text geometry and character sets for the live fields.  The actual font
-# weight/size/tracking for each target screen is listed in FONT_METRICS below:
-# those values were fitted directly against the reference rendered at that
-# resolution (rasterization changes noticeably at 260-454px).
+# Text geometry for the live fields.  These are the pixel sizes of the Garmin
+# Roboto Condensed system vector font used at each target screen.
 TEXT = {
     "date": {
         "id": "DateFont",
@@ -66,37 +64,37 @@ TEXT = {
 }
 
 
-# weight, pixel size, extra tracking per glyph
+# preview pixel size of the Garmin Roboto Condensed system vector font
 FONT_METRICS = {
     1024: {
-        "date": ("Regular", 68, 6),
-        "utc": ("Regular", 76, 2),
-        "sun": ("Regular", 50, 4),
-        "battery": ("Regular", 46, 3),
+        "date": 72,
+        "utc": 77,
+        "sun": 59,
+        "battery": 59,
     },
     454: {
-        "date": ("Regular", 33, 1),
-        "utc": ("Regular", 35, 1),
-        "sun": ("Regular", 21, 2),
-        "battery": ("Regular", 20, 1),
+        "date": 32,
+        "utc": 34,
+        "sun": 26,
+        "battery": 26,
     },
     416: {
-        "date": ("Regular", 26, 2),
-        "utc": ("Regular", 28, 2),
-        "sun": ("Regular", 21, 1),
-        "battery": ("Regular", 17, 1),
+        "date": 29,
+        "utc": 31,
+        "sun": 24,
+        "battery": 24,
     },
     260: {
-        "date": ("Regular", 20, 0),
-        "utc": ("Regular", 18, 1),
-        "sun": ("Regular", 12, 1),
-        "battery": ("Regular", 12, 0),
+        "date": 18,
+        "utc": 19,
+        "sun": 15,
+        "battery": 15,
     },
     280: {
-        "date": ("Regular", 19, 1),
-        "utc": ("Regular", 19, 1),
-        "sun": ("Regular", 13, 1),
-        "battery": ("Regular", 12, 0),
+        "date": 20,
+        "utc": 21,
+        "sun": 16,
+        "battery": 16,
     },
 }
 

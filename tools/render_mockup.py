@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render a faithful offline preview of the artwork-driven watch face.
 
-This uses the same artwork, hand angles and calibrated Barlow Condensed
-metrics as the Monkey C watch face.  It is a preview tool, not the build
+This uses the same artwork, hand angles and Garmin Roboto Condensed system
+font sizes as the Monkey C watch face.  It is a preview tool, not the build
 source: the packaged resources are already generated in resources*/.
 
 Usage:
@@ -26,16 +26,13 @@ INK = (204, 209, 184)
 BASE_1024 = BUILD / "face_base_clean_1024.png"
 
 
-def text_mask(text, weight, size, tracking):
-    font = ImageFont.truetype(str(ART / "fonts" / ("BarlowCondensed-%s.ttf" % weight)), size)
-    width = int(sum(font.getlength(ch) for ch in text) + tracking * max(0, len(text) - 1) + size * 2)
+def text_mask(text, size):
+    font = ImageFont.truetype(str(ART / "fonts" / "RobotoCondensed-Regular.ttf"), size)
+    width = int(font.getlength(text) + size * 2)
     height = size * 2
     canvas = Image.new("L", (max(1, width), max(1, height)), 0)
     draw = ImageDraw.Draw(canvas)
-    x = float(size) * 0.5
-    for ch in text:
-        draw.text((x, 0), ch, font=font, fill=255)
-        x += font.getlength(ch) + tracking
+    draw.text((float(size) * 0.5, 0), text, font=font, fill=255)
     box = canvas.getbbox()
     if box is None:
         return Image.new("L", (1, 1), 0)
@@ -45,8 +42,7 @@ def text_mask(text, weight, size, tracking):
 def paste_text(img, field, text, size):
     spec = D.TEXT[field]
     scale = size / D.DESIGN
-    weight, px, tracking = D.FONT_METRICS[size][field]
-    mask = text_mask(text, weight, px, tracking)
+    mask = text_mask(text, D.FONT_METRICS[size][field])
     color = Image.new("RGB", mask.size, INK)
     cx = int(round(spec["center"][0] * scale))
     cy = int(round(spec["center"][1] * scale))
