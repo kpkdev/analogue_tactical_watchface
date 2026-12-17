@@ -1,0 +1,13 @@
+<strings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <string id="appName">Analogue Tactical</string>
+    <string id="themeTitle">Theme</string>
+    <string id="ringTitle">24-hour ring</string>
+    <string id="trackTitle">Minute track</string>
+    <string id="dateTitle">Date window</string>
+    <string id="utcTitle">UTC sub-dial</string>
+    <string id="utcOffTitle">UTC offset</string>
+    <string id="batTitle">Battery in sub-dial</string>
+    <string id="secTitle">Second hand</string>
+    <string id="desigTitle">Designation text</string>
+    <string id="codeTitle">Model code</string>
+</strings>

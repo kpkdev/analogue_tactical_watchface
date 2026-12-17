@@ -1,0 +1,4 @@
+build/
+*.prg
+*.iqt
+.DS_Store
