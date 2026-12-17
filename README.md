@@ -24,8 +24,10 @@ procedural approximation.
   full hand shape survives every rotation angle. Downscaling uses
   premultiplied alpha, and the MIP (260/280px) sprites use a clean solid
   alpha edge before bilinear rotation, avoiding speckles from quantised
-  partial alpha while keeping the rotated edges smooth. Their base angles
-  were measured from the artwork.
+  partial alpha while keeping the rotated edges smooth. The hand bitmaps
+  also disable Floyd–Steinberg dithering, so palette quantisation does not
+  scatter stray colours across the lume boundary. Their base angles were
+  measured from the artwork.
 - **Live hands** — hour/minute/second angles follow the watch clock; the second
   hand runs at 1 Hz. The supplied artwork is not rotated or repainted by hand.
 - **Battery icon** — the supplied icon is retained; the unused part of its

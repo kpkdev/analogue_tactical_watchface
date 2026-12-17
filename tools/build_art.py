@@ -108,9 +108,9 @@ def write_drawables_xml(width, include_launcher):
     # keeps these as true-colour bitmaps.
     entries += [
         '    <bitmap id="FaceBase" filename="face_base.png" packingFormat="png" />',
-        '    <bitmap id="HourHand" filename="hour_hand.png" packingFormat="png" />',
-        '    <bitmap id="MinuteHand" filename="minute_hand.png" packingFormat="png" />',
-        '    <bitmap id="SecondHand" filename="second_hand.png" packingFormat="png" />',
+        '    <bitmap id="HourHand" filename="hour_hand.png" packingFormat="png" dithering="none" />',
+        '    <bitmap id="MinuteHand" filename="minute_hand.png" packingFormat="png" dithering="none" />',
+        '    <bitmap id="SecondHand" filename="second_hand.png" packingFormat="png" dithering="none" />',
     ]
     (target / "drawables.xml").write_text(XML_HEADER + "\n".join(entries) + "\n</drawables>\n")
 
