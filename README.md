@@ -1,105 +1,147 @@
 # Analogue Tactical
 
-A mil-spec field watch face ("A-11" instrument DNA) for the Garmin fenix 8
-family, built with the Connect IQ SDK (Monkey C). Flat matte charcoal dial,
-warm pale-sand lume, muted taupe sub-text, one red accent on the seconds-hand
-counterweight, gunmetal chapter ring, Barlow Condensed bitmap type, chunky
-syringe hands, sun-event readout, date window and a UTC + battery sub-dial.
+A Garmin Connect IQ watch face for the fēnix 8 family, built from the supplied
+1024×1024 reference artwork. The dial, chapter ring, markers, numerals,
+iconography, footer and wordmark are the original artwork rather than a
+procedural approximation.
 
-Everything is configurable **on the watch**: tap the face to open the settings
-menu (the same settings are editable from the Connect IQ phone app).
+![Analogue Tactical preview](docs/preview.png)
 
-## Settings (on-watch menu, tap the face)
+## Design
 
-| Setting             | Options                                          |
-| ------------------- | ------------------------------------------------ |
-| Theme               | Tactical lume / Stealth red / Stealth green / Arctic |
-| 24-hour ring        | on / off (muted 13-24 ring + sunrise readout)     |
-| Minute track        | on / off (chapter ring hashes + 05..60 numerals)  |
-| Date window         | on / off (weekday + day at 3 o'clock)             |
-| UTC sub-dial        | on / off (UTC time + battery at 6 o'clock)        |
-| UTC offset          | -12 .. +14 hours                                  |
-| Battery in sub-dial | on / off                                          |
-| Second hand         | on / off (off = minute-only updates, saves power) |
-| Designation text    | free text (TextPicker), default `STEALTH`         |
-| Model code          | free text (TextPicker), default `BU13`            |
+- **Exact artwork** — the supplied base dial is used as the background, so the
+  textured dial, index dots, reticle, sun icon, date window, sub-dial ring and
+  static lettering all match the reference. The busy outer minute-track bezel
+  (fine tick ring and outer rim blocks) has been removed from the artwork.
+  The remaining dial is then scaled back up from the 918px cut-out to fill
+  the full screen; live text, hand sprites and hit areas scale with it.
+- **Live values** — date (`THU 17`), UTC (`09:20`), battery percentage and the
+  next sun event are redrawn in calibrated Barlow Condensed Regular
+  bitmap fonts. Font size, tracking, colour and baseline were fitted against
+  the reference lettering at each screen resolution; all live data text uses
+  Regular so it does not overpower the artwork.
+- **Supplied hands** — hour, minute and second hands are the supplied alpha
+  artwork in rotation-safe square crops centred on the dial pivot, so the
+  full hand shape survives every rotation angle. Their base angles were
+  measured from the artwork.
+- **Live hands** — hour/minute/second angles follow the watch clock; the second
+  hand runs at 1 Hz. The supplied artwork is not rotated or repainted by hand.
+- **Battery icon** — the supplied icon is retained; the unused part of its
+  interior is masked for battery levels below 98%.
+- **Sun readout** — reads the Connect IQ sunrise/sunset complications and
+  shows whichever event is next. If no value is available yet it draws
+  `SUNSET --:--` in the same lettering.
+- **Configurable complications** — the date window, UTC sub-dial and sun row
+  are three native watch-face editor complication slots. Their defaults are
+  the original date, UTC/battery sub-dial and next-sun-event readout.
 
-Settings are stored as application properties (`resources/properties/properties.xml`)
-so they sync with the Connect IQ app on the phone as well.
+The supplied reference and source layers are kept in [`art_source/`](art_source)
+and are not packaged; only the generated, screen-sized resources are compiled
+into the watch face.
 
-## Low-power / AOD mode
+## Supported devices
 
-On `onEnterSleep` the face repaints once in a dimmed state: seconds hand
-hidden, lume pulled 45% toward the background, and only the hour/minute
-hands, primary indices, date window and UTC sub-dial stay visible. Wake
-restores the full face and resumes the 1 Hz tick (the tick itself stops when
-the second hand is disabled).
+| Device | Screen | Resource folder |
+| --- | ---: | --- |
+| fēnix 8 43 mm (`fenix843mm`) | 416×416 AMOLED | `resources-416/` |
+| fēnix 8 47 mm (`fenix847mm`) | 454×454 AMOLED | `resources/` |
+| fēnix 8 Pro 47 mm (`fenix8pro47mm`) | 454×454 AMOLED | `resources/` |
+| fēnix 8 Solar 47 mm (`fenix8solar47mm`) | 260×260 MIP | `resources-260/` |
+| fēnix 8 Solar 51 mm (`fenix8solar51mm`) | 280×280 MIP | `resources-280/` |
 
-## Layout / design notes
-
-- Bitmap fonts: Barlow Condensed (SIL OFL, license in
-  `resources/fonts/OFL-BarlowCondensed.txt`), baked to AngelCode BMFont
-  atlases by `tools/gen_fonts.py` — `hours_lg` (Bold 40px, digits),
-  `ring_24h` (SemiBold 17px, digits + caps), `telemetry` (Medium 15px,
-  digits + caps + `:%` + space), `bezel_min` (Medium 12px, digits). Glyphs are
-  white-on-transparent so `dc.setColor()` tints them; `filter` attributes in
-  `resources/fonts/fonts.xml` keep the PRG small. System-font fallbacks are
-  wired in case a device fails to load a bitmap font.
-- Palette: bg `#10100F`, lume `#E4DFC8`, muted `#B9B3A1`, taupe `#8A8475`,
-  dim `#55524A`, chapter ring `#1A1A18`, steel `#84898C`, red accent
-  `#B83B2E`, hand borders `#0D0D0C`. Stealth red / green and arctic themes
-  remap the same roles.
-- The 24-hour ring skips the 15 slot when the date window is on and the 18
-  slot when the UTC sub-dial is on, so numerals never collide with them.
-- Sun readout uses `Complications.COMPLICATION_TYPE_SUNRISE/SUNSET`
-  (requires the `ComplicationSubscriber` permission in the manifest) and
-  shows whichever event comes next as `SUNRISE HH:MM` / `SUNSET HH:MM`.
-
-## Structure
-
-- `source/TacticalWatchFace.mc` — the face (drawing, sun/UTC/battery data, AOD)
-- `source/SettingsMenu.mc` — on-watch Menu2 settings + property helpers
-- `source/AnalogueTacticalApp.mc` — app entry, tap-to-open-settings delegate
-- `resources/` — strings, properties, fonts (BMFont atlases), drawables
-- `tools/gen_fonts.py` — regenerates the BMFont atlases from the Barlow
-  Condensed TTFs (`python3 tools/gen_fonts.py <BarlowCondensedDir>`)
-- `tools/render_mockup.py` — Pillow preview renderer mirroring the face
-  geometry and the same font metrics
-- `build/` — built `.prg` files and mockup previews (git-ignored)
+`monkey.jungle` selects the native-resolution artwork/font folder per device.
 
 ## Build
 
-Requires the Connect IQ SDK from the sibling `garmin-core` checkout
-(`garmin-core/sdk/bin/monkeyc`) and its `developer_key.der`.
+The build script finds the newest installed Connect IQ SDK automatically.
+Override it with `CONNECTIQ_SDK=/path/to/sdk` and the signing key with
+`CONNECTIQ_DEVELOPER_KEY=/path/to/key.der` if needed.
 
 ```sh
-./build.sh          # builds all five fenix 8 variants into build/
+./build.sh
 ```
 
-Run one in the simulator:
+Outputs (one signed `.prg` per device):
+
+```text
+build/analogue-tactical-fenix843mm.prg
+build/analogue-tactical-fenix847mm.prg
+build/analogue-tactical-fenix8pro47mm.prg
+build/analogue-tactical-fenix8solar47mm.prg
+build/analogue-tactical-fenix8solar51mm.prg
+```
+
+Run the 47 mm variant in the simulator with the SDK's `monkeydo`:
 
 ```sh
-../garmin-core/sdk/bin/monkeydo build/analogue-tactical-fenix847mm.prg fenix847mm
+monkeydo build/analogue-tactical-fenix847mm.prg fenix847mm
 ```
 
-## Preview without a watch
+## Preview
+
+Render a standalone mockup with the same artwork, hand angles and fitted
+typography as the watch face:
 
 ```sh
-python3 tools/render_mockup.py 1024 build/mockup.png lume   # or red/green/arctic
-python3 tools/render_mockup.py 454 build/mockup_454.png lume 16:53:20
+python tools/render_mockup.py 1024 build/mockup_1024.png
+python tools/render_mockup.py 454 build/mockup_454.png
 ```
 
-The renderer mirrors the geometry in `TacticalWatchFace.mc` (same radii,
-fonts at 454px-scaled sizes, same palette), so it is a good visual check for
-layout changes.
+The default sample state mirrors the reference (`11:20:45`, `THU 17`,
+`09:20`, `98%`, `SUNSET 16:53`). Pass other values with `--time` (HH:MM[:SS]),
+`--date`, `--utc`, `--battery` and `--sun`.
 
-## Devices
+## Regenerating artwork and fonts
 
-fenix 8 43mm, fenix 8 47mm, fenix 8 Pro 47mm, fenix 8 Solar 47mm,
-fenix 8 Solar 51mm (minApiLevel 5.1.0).
+The generated resources are committed, so a normal build does not need
+Python. To regenerate them from the source art (Python 3 with Pillow and
+NumPy):
 
-## Font license
+```sh
+python tools/build_art.py   # cleaned base + cropped hands for all sizes
+python tools/gen_fonts.py   # per-resolution Barlow BMFont atlases
+```
 
-Barlow Condensed (Patric King / Jeremy Tribby, Google Fonts) is licensed
-under the SIL Open Font License 1.1 — see
-`resources/fonts/OFL-BarlowCondensed.txt`.
+`tools/build_art.py` erases only the four sample value strings from the base
+by fitting the local dial texture, then scales the artwork with Lanczos.
+`tools/gen_fonts.py` bakes the fitted text metrics from `tools/design_spec.py`.
+`tools/render_mockup.py` uses the same design spec.
+
+The earlier procedural drawing code, extra themes and unrelated design options
+were removed: the face is locked to the supplied design. Tapping the face opens
+a small on-watch menu with one setting, **Second hand** (also exposed through
+the Connect IQ phone settings).
+
+## Configurable complications
+
+The fēnix 8 native **Edit Watch Face** editor exposes three data fields:
+
+| Slot | Default selected type | Default display |
+| --- | --- | --- |
+| 1 — date window | Day of Week (`WEEKDAY_MONTHDAY`) | `THU 17` |
+| 2 — UTC sub-dial | Battery | `UTC 09:20` + `98%` battery row |
+| 3 — sun row | Sunset | `SUNSET 16:53` / next sun event |
+
+Every slot lists the built-in Garmin complication types. Choosing a different
+type replaces that field: the date window shows the value, the sub-dial shows
+the complication's short label and value, and the sun row shows its label and
+value. Choose the default type shown above to return a slot to the original
+look (slot 2's Battery default keeps the whole UTC + battery sub-dial).
+
+The configuration uses the standard Connect IQ watch-face configuration API
+(`resources/configs/watchface.xml`), so it works with the on-device editor
+and the simulator's **File → Edit Watch Face** command. In edit mode the three
+slot areas can be tapped to select them. In normal mode, tapping the face
+still opens the small second-hand settings menu.
+
+## Low-power mode
+
+On AMOLED devices the face dims substantially when the watch enters always-on
+sleep and stops the second hand. On MIP devices the normal full face is kept
+(no extra dim overlay).
+
+## Font licence
+
+Barlow Condensed is licensed under the SIL Open Font License 1.1. The licence
+text is included in [`art_source/fonts/OFL.txt`](art_source/fonts/OFL.txt) and
+[`resources/fonts/OFL-BarlowCondensed.txt`](resources/fonts/OFL-BarlowCondensed.txt).

@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Turn the supplied 1024px artwork into screen-ready drawable resources.
+
+The reference artwork already contains every piece of static dial typography
+and iconography.  We only remove the sample values that are live on the watch
+(date, UTC time, battery percentage, sun readout), then scale the artwork to
+each supported screen size.  Hands stay in their supplied orientation and are
+cropped to their alpha bounds.
+"""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageFilter
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import design_spec as D
+
+ART = D.ROOT / "art_source"
+BUILD = D.ROOT / "build"
+
+XML_HEADER = (
+    '<?xml version="1.0"?>\n'
+    '<drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+    'xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">\n'
+)
+
+
+def clean_base():
+    """Erase the four sample value strings from the dial artwork.
+
+    Text pixels are replaced by a locally fitted background plane plus a
+    resampled residual from the immediately surrounding art, so the dark dial
+    texture and its slight gradient continue through the erased area.
+    """
+    src = Image.open(ART / "face_base.webp").convert("RGBA")
+    black = Image.new("RGBA", src.size, (0, 0, 0, 255))
+    flat = Image.alpha_composite(black, src).convert("RGB")
+    arr = np.asarray(flat).astype(np.float64)
+    rng = np.random.default_rng(0x4741524D)
+
+    for name, (x0, y0, x1, y1) in D.CLEAN_REGIONS.items():
+        reg = arr[y0:y1, x0:x1]
+        bright = reg.max(axis=2) > D.CLEAN_THRESHOLD
+        mask_img = Image.fromarray((bright * 255).astype("uint8"))
+        mask = np.asarray(mask_img.filter(ImageFilter.MaxFilter(D.CLEAN_DILATE))) > 0
+        yy, xx = np.indices(bright.shape)
+        good = ~mask
+        if int(good.sum()) < 16:
+            raise RuntimeError("not enough background pixels in %s" % name)
+        design = np.column_stack([np.ones(int(good.sum())), xx[good], yy[good]])
+        for channel in range(3):
+            vals = reg[:, :, channel][good]
+            coef = np.linalg.lstsq(design, vals, rcond=None)[0]
+            pred = coef[0] + coef[1] * xx + coef[2] * yy
+            residual = vals - (coef[0] + coef[1] * xx[good] + coef[2] * yy[good])
+            noise = residual[rng.integers(0, residual.size, size=bright.shape)]
+            reg[:, :, channel][mask] = pred[mask] + noise[mask]
+        arr[y0:y1, x0:x1] = np.clip(reg, 0, 255)
+        print("cleaned %-7s %d px" % (name, int(mask.sum())))
+
+    # Remove the busy outer bezel: the fine minute-tick ring and its outer
+    # rim blocks live outside r≈459 design pixels.  Keep a soft edge so the
+    # resulting clean dial downscales smoothly.
+    yy, xx = np.indices(arr.shape[:2])
+    rr = np.sqrt((xx - 511.5) ** 2 + (yy - 511.5) ** 2)
+    fade = np.clip((D.OUTER_BEZEL_CUT_RADIUS - rr) / D.OUTER_BEZEL_FEATHER, 0.0, 1.0)
+    arr *= fade[:, :, None]
+
+    return Image.fromarray(arr.astype("uint8"))
+
+
+def make_view_base(base):
+    """Crop to the remaining dial circle and scale it to fill the 1024 view."""
+    r = int(round(D.OUTER_BEZEL_CUT_RADIUS))
+    dial = base.crop((512 - r, 512 - r, 512 + r, 512 + r))
+    return dial.resize((int(D.DESIGN), int(D.DESIGN)), Image.Resampling.LANCZOS)
+
+
+def resize_rgba(im, width, height):
+    """Premultiplied-alpha Lanczos resize, avoiding dark fringes on the hands."""
+    arr = np.asarray(im.convert("RGBA")).astype(np.float64) / 255.0
+    rgb = arr[:, :, :3] * arr[:, :, 3:4]
+    alpha = arr[:, :, 3]
+    rgb_im = Image.fromarray(np.uint8(np.clip(rgb * 255.0 + 0.5, 0, 255)))
+    a_im = Image.fromarray(np.uint8(np.clip(alpha * 255.0 + 0.5, 0, 255)))
+    rgb_r = np.asarray(rgb_im.resize((width, height), Image.Resampling.LANCZOS)).astype(np.float64) / 255.0
+    a_r = np.asarray(a_im.resize((width, height), Image.Resampling.LANCZOS)).astype(np.float64) / 255.0
+    out = np.zeros((height, width, 4), dtype=np.float64)
+    nz = a_r > 0
+    out[:, :, :3][nz] = np.clip(rgb_r[nz] / a_r[nz, None], 0.0, 1.0)
+    out[:, :, 3] = a_r
+    return Image.fromarray(np.uint8(np.clip(out * 255.0 + 0.5, 0, 255)))
+
+
+def write_drawables_xml(width, include_launcher):
+    target = D.resource_dir(width) / "drawables"
+    entries = []
+    if include_launcher:
+        entries.append('    <bitmap id="LauncherIcon" filename="launcher_icon.png" />')
+    # drawBitmap2's affine transforms reject resource-compiler palette
+    # bitmaps ("Source must not use a color palette"); packingFormat="png"
+    # keeps these as true-colour bitmaps.
+    entries += [
+        '    <bitmap id="FaceBase" filename="face_base.png" packingFormat="png" />',
+        '    <bitmap id="HourHand" filename="hour_hand.png" packingFormat="png" />',
+        '    <bitmap id="MinuteHand" filename="minute_hand.png" packingFormat="png" />',
+        '    <bitmap id="SecondHand" filename="second_hand.png" packingFormat="png" />',
+    ]
+    (target / "drawables.xml").write_text(XML_HEADER + "\n".join(entries) + "\n</drawables>\n")
+
+
+def build_hands(width):
+    target = D.resource_dir(width) / "drawables"
+    dial_design = 2.0 * D.OUTER_BEZEL_CUT_RADIUS
+    for spec in D.HANDS.values():
+        im = Image.open(ART / spec["file"]).convert("RGBA")
+        x0, y0, x1, y1 = spec["crop"]
+        crop = im.crop((x0, y0, x1, y1))
+        out_w = max(1, int(round((x1 - x0) * width / dial_design)))
+        out_h = max(1, int(round((y1 - y0) * width / dial_design)))
+        if out_w < 1 or out_h < 1:
+            raise RuntimeError("empty hand crop for %s" % spec["file"])
+        resized = resize_rgba(crop, out_w, out_h)
+        resized.save(target / (spec["file"].replace("_hand.webp", "_hand.png")), optimize=True)
+        print("  %-6s %dx%d" % (spec["id"], out_w, out_h))
+
+
+def main():
+    BUILD.mkdir(exist_ok=True)
+    base = clean_base()
+    view_base = make_view_base(base)
+    view_base.save(BUILD / "face_base_clean_1024.png", optimize=True)
+
+    for width in D.SCREEN_WIDTHS:
+        target = D.resource_dir(width) / "drawables"
+        target.mkdir(parents=True, exist_ok=True)
+        view_base.resize((width, width), Image.Resampling.LANCZOS).save(target / "face_base.png", optimize=True)
+        print("built %dpx face background" % width)
+        build_hands(width)
+        write_drawables_xml(width, width == D.DEFAULT_WIDTH)
+
+    print("artwork resources ready")
+
+
+if __name__ == "__main__":
+    main()

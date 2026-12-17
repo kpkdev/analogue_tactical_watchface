@@ -1,1 +1,9 @@
 project.manifest = manifest.xml
+base.sourcePath = source
+base.resourcePath = resources
+
+# Native-resolution artwork and calibrated bitmap fonts for the smaller round
+# screens.  454px devices use the default resources folder.
+fenix843mm.resourcePath = $(base.resourcePath);resources-416
+fenix8solar47mm.resourcePath = $(base.resourcePath);resources-260
+fenix8solar51mm.resourcePath = $(base.resourcePath);resources-280

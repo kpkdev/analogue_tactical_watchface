@@ -1,0 +1,18 @@
+# Supplied source artwork
+
+These files were supplied with the watch-face brief and are the design source
+of truth. They are not compiled directly.
+
+| File | Role |
+| --- | --- |
+| `face_base.webp` | 1024×1024 background dial without hands (contains sample live values) |
+| `hour_hand.webp` | 1024×1024 hour-hand layer in its supplied orientation |
+| `minute_hand.webp` | 1024×1024 minute-hand layer in its supplied orientation |
+| `second_hand.webp` | 1024×1024 second-hand layer in its supplied orientation |
+| `reference.webp` | supplied full 1024×1024 reference composition |
+| `fonts/BarlowCondensed-*.ttf` | supplied Barlow Condensed Regular, SemiBold and Bold |
+| `fonts/OFL.txt` | Barlow Condensed SIL OFL 1.1 licence |
+
+`tools/build_art.py` builds the cleaned background and hand crops for each
+screen size. `tools/gen_fonts.py` generates Barlow BMFont atlases from the
+supplied TTFs. The 1024×1024 reference is kept for visual comparison only.

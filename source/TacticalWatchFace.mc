@@ -1,24 +1,13 @@
-// Analogue Tactical — a mil-spec field watch face for the fenix 8 family.
+// Analogue Tactical — artwork-driven watch face for the fenix 8 family.
 //
-// Design ("A-11" field-instrument DNA), matching the reference art:
-//   - flat matte charcoal dial, warm pale-sand lume, tan 24h ring, taupe
-//     flavour text, one red accent on the seconds hand
-//   - outer minute-hash ring (fine grey hashes, lume 5-minute bars), lume
-//     triangle + dots at the hours, batons at 3/6/9
-//   - big Barlow Condensed 12-hour numerals, tan inner 24-hour ring
-//   - centre reticle: quadrant arcs + crosshair arms
-//   - sun-event readout under the 24, date window at 3, UTC + battery
-//     sub-dial at 6, flavour text + wordmark at the bottom edge
-//   - gunmetal syringe hands with lume inlays, needle seconds hand with a
-//     red tip and grey counterweight wedge
-//   - low-power (AOD) mode: seconds hand hidden, lume dimmed, only hands,
-//     primary indices and key telemetry stay visible
-//
-// Text is drawn from baked Barlow Condensed bitmap fonts (resources/fonts,
-// SIL OFL). Everything is configurable on the watch: tap the face to open
-// the settings menu (same settings editable from the phone app).
+// The static dial, compass markers, numerals, labels and icons come straight
+// from the supplied 1024px artwork.  Only the live values (date, UTC time,
+// battery percentage and next sun event) are drawn with Barlow Condensed
+// bitmap fonts calibrated to the reference lettering.  The supplied hour,
+// minute and second hand artwork is rotated around the dial centre.
 
 import Toybox.Application;
+import Toybox.Application.WatchFaceConfig;
 import Toybox.WatchUi;
 import Toybox.Graphics;
 import Toybox.System;
@@ -28,83 +17,170 @@ import Toybox.Lang;
 import Toybox.Timer;
 import Toybox.Complications;
 
+const WEEKDAYS = ["", "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const FACE_INK = 0xCCD1B8;
+const FACE_BG = 0x080A07;
+
+// Measured clockwise-from-12 angles of the unmodified supplied hand artwork.
+const HOUR_BASE_ANGLE = 350.0;
+const MINUTE_BASE_ANGLE = 126.0;
+const SECOND_BASE_ANGLE = 270.0;
+
+// Text centres measured from the reference ink, in the 1024 design space.
+const DATE_X = 750.71;
+const DATE_Y = 514.23;
+const UTC_X = 512.0;
+const UTC_Y = 711.11;
+const SUN_X = 518.69;
+const SUN_Y = 374.24;
+const BATTERY_X = 545.46;
+const BATTERY_Y = 771.35;
+
+// Battery fill rectangle in the supplied icon (design-space coordinates).
+const BATTERY_FILL_X0 = 447.30;
+const BATTERY_FILL_X1 = 485.23;
+const BATTERY_FILL_Y0 = 761.86;
+const BATTERY_FILL_Y1 = 781.94;
+
+// Native watch-face editor complication slot ids (see resources/configs/watchface.xml).
+const SLOT_DATE = 1;
+const SLOT_SUBDIAL = 2;
+const SLOT_SUN = 3;
+
+// Tap/highlight bounds of the three configurable fields, in design pixels.
+const SLOT_DATE_RECT = [641, 470, 223, 89];
+const SLOT_SUBDIAL_RECT = [376, 597, 272, 236];
+const SLOT_SUN_RECT = [367, 276, 303, 128];
+
 class AnalogueTacticalApp extends Application.AppBase {
+
+    private var _editMode = false;
 
     function initialize() {
         AppBase.initialize();
     }
 
-    function getInitialView() as [Views] or [Views, InputDelegates] {
-        // Tap on the face opens the on-watch settings menu.
-        return [new TacticalWatchFace(), new FaceTapDelegate()];
+    function onStart(state as Dictionary?) as Void {
+        _editMode = false;
+        if (state != null) {
+            var launched = state[:launchedFromWatchFaceSettingsEditor];
+            if (launched instanceof Lang.Boolean) {
+                _editMode = launched as Lang.Boolean;
+            }
+        }
     }
 
-    // On-watch settings UI (Menu2-based); also reachable from the system
-    // watch-face settings entry via openAppSettingsEditor().
+    function getInitialView() as [Views] or [Views, InputDelegates] {
+        var view = new TacticalWatchFace();
+        return [view, new FaceTapDelegate(view, _editMode)];
+    }
+
     function getSettingsView() as [Views] or [Views, InputDelegates] or Null {
         return [SettingsMenu.topMenu(), new SettingsTopDelegate()];
     }
 
 }
 
-// Tap anywhere on the face opens the on-watch settings menu.
+// Tap anywhere on the face opens the small on-watch settings menu.
 class FaceTapDelegate extends WatchUi.WatchFaceDelegate {
 
-    function initialize() {
+    private var _view;
+    private var _editMode = false;
+
+    function initialize(view, editMode) {
         WatchFaceDelegate.initialize();
+        _view = view;
+        _editMode = editMode;
     }
 
     function onTap(clickEvent as ClickEvent) as Lang.Boolean {
+        if (_editMode) {
+            var coords = clickEvent.getCoordinates();
+            var slot = _view.getSlotAt(coords[0], coords[1]);
+            if (slot != null) {
+                setSelectedComplication(slot);
+                return true;
+            }
+            return false;
+        }
         WatchUi.pushView(SettingsMenu.topMenu(), new SettingsTopDelegate(), WatchUi.SLIDE_UP);
         return true;
+    }
+
+    function getComplicationDrawable(complication as WatchFaceConfig.ComplicationRef) as WatchUi.Drawable or WatchUi.ComplicationDrawableRef or Null {
+        if (!_editMode or _view == null) {
+            return null;
+        }
+        return _view.makeSlotDrawable(complication.uniqueIdentifier);
+    }
+
+    function onWatchFaceConfigEdited(options as {:configId as WatchFaceConfig.Id, :type as WatchUi.WatchFaceConfigType?, :committed as Lang.Boolean}) as Void {
+        if (_view == null) {
+            return;
+        }
+        var settings = null;
+        try {
+            var id = options[:configId];
+            if (id != null) {
+                settings = WatchFaceConfig.getSettings(id);
+            }
+            if (settings == null) {
+                settings = WatchFaceConfig.getSettings(null);
+            }
+        } catch (ex instanceof Lang.Exception) {
+        }
+        if (settings != null) {
+            _view.applyWatchFaceConfig(settings);
+        }
+    }
+
+}
+
+// A minimal drawable used only for the native editor's complication highlight.
+class SlotHighlight extends WatchUi.Drawable {
+
+    function initialize(options as Dictionary) {
+        Drawable.initialize(options);
+    }
+
+    function draw(dc as Dc) as Void {
     }
 
 }
 
 class TacticalWatchFace extends WatchUi.WatchFace {
 
-    // ---- theme palettes: lume, tan accent, taupe, dim grey, hand body,
-    //      steel, red accent, matte-charcoal background
-    var _pri;
-    var _tan;
-    var _mut;
-    var _dim;
-    var _body;
-    var _stl;
-    var _red;
-    var _bg;
-    // dimmed variants used in low-power mode
-    var _ePri;
-    var _eTan;
-    var _eMut;
-    var _eDim;
-    var _eBody;
-    var _eStl;
-    var _eRed;
-
-    // ---- cached settings (refreshed every update)
-    var _theme = 0;
-    var _ring24 = true;
-    var _track = true;
-    var _dateWin = true;
-    var _utcOn = true;
-    var _uoff = 0;
-    var _batOn = true;
-    var _secOn = true;
-    var _desig = "STEALTH";
-    var _code = "BU13";
-
-    // ---- bitmap fonts (Barlow Condensed bitmaps), with system fallbacks
-    private var _fHours;
-    private var _fRing;
-    private var _fTele;
-    private var _fDial;
-
     private var _timer;
     private var _lastMinute = -1;
     private var _sleep = false;
-    private var _sunId;
-    private var _setId;
+    private var _secOn = true;
+
+    private var _w = 454;
+    private var _h = 454;
+    private var _k = 0.443359375;
+    private var _cx = 227;
+    private var _cy = 227;
+
+    private var _bg;
+    private var _hourHand;
+    private var _minuteHand;
+    private var _secondHand;
+    private var _fDate;
+    private var _fUtc;
+    private var _fSun;
+    private var _fBattery;
+    private var _dateTrack = 2;
+    private var _utcTrack = 1;
+    private var _sunTrack = 1;
+    private var _batteryTrack = 2;
+
+    // No selection for the base slots means: original date, UTC sub-dial
+    // (with battery), and the original next-sun-event readout.
+    private var _slotDateId = null;
+    private var _slotSubId = null;
+    private var _slotSunId = null;
+    private var _sunriseId = null;
+    private var _sunsetId = null;
 
     function initialize() {
         WatchFace.initialize();
@@ -112,16 +188,181 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Dc) as Void {
-        loadFonts();
-        _sunId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNRISE);
-        _setId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNSET);
-        Complications.subscribeToUpdates(_sunId);
-        Complications.subscribeToUpdates(_setId);
-        Complications.registerComplicationChangeCallback(method(:onCompChange));
+        _w = dc.getWidth();
+        _h = dc.getHeight();
+        _cx = _w / 2;
+        _cy = _h / 2;
+        _k = _w / 1024.0;
+
+        _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+        _hourHand = WatchUi.loadResource(Rez.Drawables.HourHand);
+        _minuteHand = WatchUi.loadResource(Rez.Drawables.MinuteHand);
+        _secondHand = WatchUi.loadResource(Rez.Drawables.SecondHand);
+        _fDate = WatchUi.loadResource(Rez.Fonts.DateFont);
+        _fUtc = WatchUi.loadResource(Rez.Fonts.UtcFont);
+        _fSun = WatchUi.loadResource(Rez.Fonts.SunFont);
+        _fBattery = WatchUi.loadResource(Rez.Fonts.BatteryFont);
+
+        // Extra per-glyph tracking of the fonts generated for each screen.
+        if (_w == 416) {
+            _dateTrack = 2;
+            _utcTrack = 2;
+            _sunTrack = 1;
+            _batteryTrack = 1;
+        } else if (_w == 260) {
+            _dateTrack = 0;
+            _utcTrack = 1;
+            _sunTrack = 1;
+            _batteryTrack = 0;
+        } else if (_w == 280) {
+            _dateTrack = 1;
+            _utcTrack = 1;
+            _sunTrack = 1;
+            _batteryTrack = 0;
+        } else {
+            // 454px AMOLED devices
+            _dateTrack = 1;
+            _utcTrack = 1;
+            _sunTrack = 2;
+            _batteryTrack = 1;
+        }
+
+        try {
+            _sunriseId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNRISE);
+            _sunsetId = new Complications.Id(Complications.COMPLICATION_TYPE_SUNSET);
+        } catch (ex instanceof Lang.Exception) {
+        }
+
+        loadWatchFaceConfig();
+    }
+
+    // ------------------------------------------------- watch-face editor
+
+    function loadWatchFaceConfig() as Void {
+        var settings = null;
+        try {
+            settings = WatchFaceConfig.getSettings(null);
+        } catch (ex instanceof Lang.Exception) {
+        }
+        if (settings != null) {
+            applyWatchFaceConfig(settings);
+        } else {
+            subscribeActiveComplications();
+        }
+    }
+
+    function applyWatchFaceConfig(settings) as Void {
+        var dateId = null;
+        var subId = null;
+        var sunId = null;
+        try {
+            var refs = settings.complicationSettings;
+            if (refs != null) {
+                for (var i = 0; i < refs.size(); i++) {
+                    var ref = refs[i];
+                    var uid = ref.uniqueIdentifier;
+                    var cid = ref.complicationId;
+                    if (uid == null) {
+                        continue;
+                    }
+                    if (uid == SLOT_DATE) {
+                        dateId = cid;
+                    } else if (uid == SLOT_SUBDIAL) {
+                        subId = cid;
+                    } else if (uid == SLOT_SUN) {
+                        sunId = cid;
+                    }
+                }
+            }
+        } catch (ex instanceof Lang.Exception) {
+        }
+
+        _slotDateId = dateId;
+        _slotSubId = subId;
+        _slotSunId = sunId;
+        subscribeActiveComplications();
+        WatchUi.requestUpdate();
+    }
+
+    function subscribeActiveComplications() as Void {
+        try {
+            Complications.unsubscribeFromAllUpdates();
+            subscribeIfAvailable(_sunriseId);
+            subscribeIfAvailable(_sunsetId);
+            subscribeIfAvailable(_slotDateId);
+            subscribeIfAvailable(_slotSubId);
+            subscribeIfAvailable(_slotSunId);
+            Complications.registerComplicationChangeCallback(method(:onCompChange));
+        } catch (ex instanceof Lang.Exception) {
+        }
+    }
+
+    function subscribeIfAvailable(id) as Void {
+        if (id != null) {
+            Complications.subscribeToUpdates(id);
+        }
+    }
+
+    function slotBounds(slot as Number) as Array or Null {
+        var r = null;
+        if (slot == SLOT_DATE) {
+            r = SLOT_DATE_RECT;
+        } else if (slot == SLOT_SUBDIAL) {
+            r = SLOT_SUBDIAL_RECT;
+        } else if (slot == SLOT_SUN) {
+            r = SLOT_SUN_RECT;
+        }
+        if (r == null) {
+            return null;
+        }
+        return [Math.round(r[0] * _k).toNumber(), Math.round(r[1] * _k).toNumber(),
+                Math.round(r[2] * _k).toNumber(), Math.round(r[3] * _k).toNumber()];
+    }
+
+    function getSlotAt(x as Number, y as Number) as Number or Null {
+        if (inSlot(SLOT_DATE, x, y)) {
+            return SLOT_DATE;
+        }
+        if (inSlot(SLOT_SUBDIAL, x, y)) {
+            return SLOT_SUBDIAL;
+        }
+        if (inSlot(SLOT_SUN, x, y)) {
+            return SLOT_SUN;
+        }
+        return null;
+    }
+
+    function inSlot(slot as Number, x as Number, y as Number) as Lang.Boolean {
+        var r = slotBounds(slot);
+        if (r == null) {
+            return false;
+        }
+        return x >= r[0] and x < r[0] + r[2] and y >= r[1] and y < r[1] + r[3];
+    }
+
+    function makeSlotDrawable(slot) {
+        var r = slotBounds(slot);
+        if (r == null) {
+            return null;
+        }
+        var drawable = new SlotHighlight({
+            :x => r[0],
+            :y => r[1],
+            :width => r[2],
+            :height => r[3]
+        });
+        var box = new Graphics.BoundingBox();
+        box.addRectangle(r[0], r[1], r[2], r[3]);
+        return new WatchUi.ComplicationDrawableRef({
+            :drawable => drawable,
+            :boundingBox => box
+        });
     }
 
     function onShow() as Void {
-        _timer.start(method(:onTimer), 1000, true);
+        if (!_sleep) {
+            _timer.start(method(:onTimer), 1000, true);
+        }
         WatchUi.requestUpdate();
     }
 
@@ -129,541 +370,306 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _timer.stop();
     }
 
-    // Low-power / always-on mode: stop ticking and repaint once in the dimmed,
-    // minimal state (no seconds hand, no minute track, no 24h ring).
     function onEnterSleep() as Void {
         _sleep = true;
         _timer.stop();
         WatchUi.requestUpdate();
     }
 
-    // Gesture / wake: back to the full face.
     function onExitSleep() as Void {
         _sleep = false;
         _timer.start(method(:onTimer), 1000, true);
         WatchUi.requestUpdate();
     }
 
-    // Sun times changed underneath us: repaint (throttled to the minute).
     function onCompChange(id as Complications.Id) as Void {
-        var ct = System.getClockTime();
-        if (ct.min != _lastMinute) {
-            _lastMinute = ct.min;
-            WatchUi.requestUpdate();
-        }
+        WatchUi.requestUpdate();
     }
 
-    // 1 Hz tick: repaint every second while the second hand is shown,
-    // otherwise only when the minute changes.
+    // Repaint every second only while the second hand is enabled; otherwise
+    // the face only needs a repaint when the minute ticks over.
     function onTimer() as Void {
-        if (_secOn and !_sleep) {
-            WatchUi.requestUpdate();
+        if (_sleep) {
             return;
         }
         var ct = System.getClockTime();
-        if (ct.min != _lastMinute) {
+        if (_secOn or ct.min != _lastMinute) {
             _lastMinute = ct.min;
             WatchUi.requestUpdate();
         }
     }
 
-    // ------------------------------------------------------------ settings
-
     function readSettings() as Void {
-        _theme = propNum("theme", 0, 0, 3) as Number;
-        _ring24 = propBool("ring24", true);
-        _track = propBool("track", true);
-        _dateWin = propBool("date", true);
-        _utcOn = propBool("utc", true);
-        _uoff = propNum("utcOffset", 0, -12, 14) as Number;
-        _batOn = propBool("bat", true);
         _secOn = propBool("sec", true);
-        _desig = propStr("designation", "STEALTH");
-        _code = propStr("refcode", "BU13");
-        applyTheme();
     }
-
-    function applyTheme() as Void {
-        if (_theme == 1) {
-            // stealth red
-            _pri = 0xD8483A;
-            _tan = 0xA8574C;
-            _mut = 0x8A4A42;
-            _dim = 0x573832;
-            _body = 0x4E3A36;
-            _stl = 0x8A6A64;
-            _red = 0xD8483A;
-            _bg = 0x120D0C;
-        } else if (_theme == 2) {
-            // stealth green
-            _pri = 0x53C96E;
-            _tan = 0x4A8A5C;
-            _mut = 0x4A7A55;
-            _dim = 0x33523C;
-            _body = 0x3A4A3E;
-            _stl = 0x6E8A76;
-            _red = 0x53C96E;
-            _bg = 0x0B100C;
-        } else if (_theme == 3) {
-            // arctic
-            _pri = 0xF2F5F7;
-            _tan = 0xA9B6BD;
-            _mut = 0x8D979C;
-            _dim = 0x5A6469;
-            _body = 0x4A5258;
-            _stl = 0x9AA4AA;
-            _red = 0xB83B2E;
-            _bg = 0x0E1114;
-        } else {
-            // tactical lume (default): matte charcoal + warm pale sand
-            _pri = 0xDCD8C4;
-            _tan = 0xC79A6B;
-            _mut = 0x8A8475;
-            _dim = 0x55585B;
-            _body = 0x4A4E52;
-            _stl = 0x84898C;
-            _red = 0xB83B2E;
-            _bg = 0x141413;
-        }
-        // dimmed variants for low-power mode: pull 45% of the way to the bg
-        _ePri = blend(_pri);
-        _eTan = blend(_tan);
-        _eMut = blend(_mut);
-        _eDim = blend(_dim);
-        _eBody = blend(_body);
-        _eStl = blend(_stl);
-        _eRed = blend(_red);
-    }
-
-    function blend(c as Number) as Number {
-        var r = (c >> 16) & 0xFF;
-        var g = (c >> 8) & 0xFF;
-        var b = c & 0xFF;
-        var br = (_bg >> 16) & 0xFF;
-        var bg2 = (_bg >> 8) & 0xFF;
-        var bb = _bg & 0xFF;
-        r = (r * 55 + br * 45) / 100;
-        g = (g * 55 + bg2 * 45) / 100;
-        b = (b * 55 + bb * 45) / 100;
-        return (r << 16) | (g << 8) | b;
-    }
-
-    function col(c as Number) as Number {
-        if (_sleep) {
-            if (c == _pri) { return _ePri; }
-            if (c == _tan) { return _eTan; }
-            if (c == _mut) { return _eMut; }
-            if (c == _dim) { return _eDim; }
-            if (c == _body) { return _eBody; }
-            if (c == _stl) { return _eStl; }
-            if (c == _red) { return _eRed; }
-        }
-        return c;
-    }
-
-    // ------------------------------------------------------------ fonts
-
-    function loadFonts() as Void {
-        try {
-            _fHours = WatchUi.loadResource(Rez.Fonts.hoursLg);
-            _fRing = WatchUi.loadResource(Rez.Fonts.ring24h);
-            _fTele = WatchUi.loadResource(Rez.Fonts.telemetry);
-            _fDial = WatchUi.loadResource(Rez.Fonts.dialtime);
-        } catch (ex instanceof Lang.Exception) {
-            // fall back to system fonts below
-        }
-    }
-
-    function fHours() {
-        if (_fHours == null) {
-            return Graphics.FONT_SYSTEM_NUMBER_HOT;
-        }
-        return _fHours;
-    }
-
-    function fRing() {
-        if (_fRing == null) {
-            return Graphics.FONT_SYSTEM_TINY;
-        }
-        return _fRing;
-    }
-
-    function fTele() {
-        if (_fTele == null) {
-            return Graphics.FONT_SYSTEM_TINY;
-        }
-        return _fTele;
-    }
-
-    function fDial() {
-        if (_fDial == null) {
-            return Graphics.FONT_SYSTEM_SMALL;
-        }
-        return _fDial;
-    }
-
-    // ---------------------------------------------------------------- draw
 
     function onUpdate(dc as Dc) as Void {
         readSettings();
-        var w = dc.getWidth();
-        var h = dc.getHeight();
-        var s = w;               // square face: width drives the layout
-        var cx = w / 2;
-        var cy = h / 2;
-        var R = s / 2;
+        var ct = System.getClockTime();
 
-        dc.setColor(_bg, _bg);
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
 
-        if (!_sleep and _track) {
-            drawMinuteTicks(dc, cx, cy, R, s);
+        if (_bg != null) {
+            dc.drawBitmap(0, 0, _bg);
         }
-        drawHourMarkers(dc, cx, cy, R, s);
-        drawHourNumerals(dc, cx, cy, R, s);
-        if (_ring24 and !_sleep) {
-            draw24Ring(dc, cx, cy, R, s);
-            drawSunReadout(dc, cx, cy, R, s);
-        }
-        drawReticle(dc, cx, cy, R, s);
-        if (_dateWin) {
-            drawDateWindow(dc, cx, cy, R, s);
-        }
-        if (_utcOn) {
-            drawSubdial(dc, cx, cy, R, s);
-        }
-        if (!_sleep) {
-            drawFooter(dc, cx, cy, R, s);
-        }
-        drawHands(dc, cx, cy, R, s);
 
-        _lastMinute = System.getClockTime().min;
+        drawDateSlot(dc);
+        drawSubdialSlot(dc);
+        drawSunSlot(dc);
+        drawHands(dc, ct);
+
+        // AMOLED always-on mode: leave the artwork and hands visible but dim
+        // the whole face substantially and stop the second hand.
+        if (_sleep and _w >= 400) {
+            dc.setColor(0x99000000, 0x99000000);
+            dc.fillRectangle(0, 0, _w, _h);
+        }
+
+        _lastMinute = ct.min;
     }
 
-    // Polar -> cartesian. deg 0 = 12 o'clock, clockwise positive.
-    function pol(cx, cy, r, deg) {
-        var a = deg * Math.PI / 180.0;
-        return [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+    // ---------------------------------------------------------------- text
+
+    function drawDate(dc as Dc) as Void {
+        var info = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
+        var wd = info.day_of_week as Number;
+        var txt = weekdayAbbr(wd) + " " + (info.day as Number).toString();
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.round(DATE_X * _k + _dateTrack / 2.0),
+                    Math.round(DATE_Y * _k),
+                    _fDate, txt,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // Draw text bent along an arc of radius r centred on dial angle thetaC
-    // (degrees clockwise from 12 o'clock), one glyph per drawAngledText call
-    // so the string follows the dial curvature like the reference art.
-    function curvedText(dc as Dc, cx, cy, r, thetaC, text, font, s) as Void {
-        var n = text.length();
-        if (n == 0) {
+    function drawUtcTime(dc as Dc) as Void {
+        var secs = Time.now().value() % 86400;
+        if (secs < 0) {
+            secs = secs + 86400;
+        }
+        var hh = Math.floor(secs / 3600) as Number;
+        var mm = Math.floor((secs - hh * 3600) / 60) as Number;
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.round(UTC_X * _k + _utcTrack / 2.0),
+                    Math.round(UTC_Y * _k),
+                    _fUtc, pad2(hh) + ":" + pad2(mm),
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function drawBattery(dc as Dc) as Void {
+        var level = batteryLevel();
+
+        // The supplied icon is drawn full.  For lower readings, paint the
+        // unused part of the interior with the local dial colour so the fill
+        // still communicates the actual battery level.
+        if (level < 98) {
+            var x0 = Math.round(BATTERY_FILL_X0 * _k);
+            var x1 = Math.round(BATTERY_FILL_X1 * _k);
+            var y0 = Math.round(BATTERY_FILL_Y0 * _k);
+            var y1 = Math.round(BATTERY_FILL_Y1 * _k);
+            var used = Math.round((x1 - x0) * level / 100.0);
+            if (used < 0) {
+                used = 0;
+            }
+            if (used > x1 - x0) {
+                used = x1 - x0;
+            }
+            var cut = x0 + used;
+            dc.setColor(FACE_BG, FACE_BG);
+            dc.fillRectangle(cut, y0, x1 - cut, y1 - y0);
+        }
+
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.round(BATTERY_X * _k + _batteryTrack / 2.0),
+                    Math.round(BATTERY_Y * _k),
+                    _fBattery, level.toString() + "%",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function drawSunReadout(dc as Dc) as Void {
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.round(SUN_X * _k + _sunTrack / 2.0),
+                    Math.round(SUN_Y * _k),
+                    _fSun, sunReadout(),
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // ------------------------------------------------- configurable slots
+
+    function drawDateSlot(dc as Dc) as Void {
+        if (_slotDateId == null or
+            _slotDateId.getType() == Complications.COMPLICATION_TYPE_WEEKDAY_MONTHDAY) {
+            drawDate(dc);
             return;
         }
-        // telemetry font is baked at 16px for a 454px dial
-        var fpx = 16.0 * s / 454.0;
-        var step = (fpx * 0.62) / r * 180.0 / Math.PI;
-        for (var i = 0; i < n; i++) {
-            var th = thetaC + ((n - 1) / 2 - i) * step;
-            var p = pol(cx, cy, r, th);
-            dc.drawAngledText(p[0], p[1], font, text.substring(i, i + 1),
-                              Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER,
-                              180 - th);
-        }
-    }
-
-    // Outer minute-hash ring: fine grey hashes, lume bars every 5 minutes.
-    function drawMinuteTicks(dc as Dc, cx, cy, R, s) as Void {
-        var majorW = s * 0.014;
-        if (majorW < 2) {
-            majorW = 2;
-        }
-        var minorW = s * 0.006;
-        if (minorW < 1) {
-            minorW = 1;
-        }
-        for (var m = 0; m < 60; m++) {
-            var major = (m % 5) == 0;
-            var r0 = R * (major ? 0.885 : 0.900);
-            var r1 = R * (major ? 0.970 : 0.965);
-            var p0 = pol(cx, cy, r0, m * 6);
-            var p1 = pol(cx, cy, r1, m * 6);
-            dc.setColor(col(major ? _pri : _dim), _bg);
-            dc.setPenWidth(major ? majorW : minorW);
-            dc.drawLine(p0[0], p0[1], p1[0], p1[1]);
-        }
-        dc.setPenWidth(1);
-    }
-
-    // Lume triangle + flanking dots at 12, lume dots at the odd hours and
-    // thick lume batons at 3 / 6 / 9.
-    function drawHourMarkers(dc as Dc, cx, cy, R, s) as Void {
-        dc.setColor(col(_pri), _bg);
-        // triangle at 12 with two flanking dots
-        var tw = R * 0.070;
-        dc.fillPolygon([[cx - tw, cy - R * 0.790], [cx + tw, cy - R * 0.790],
-                        [cx, cy - R * 0.900]]);
-        var dotR = R * 0.028;
-        if (dotR < 2) {
-            dotR = 2;
-        }
-        var p = pol(cx, cy, R * 0.880, -5.5);
-        dc.fillCircle(p[0], p[1], dotR);
-        p = pol(cx, cy, R * 0.880, 5.5);
-        dc.fillCircle(p[0], p[1], dotR);
-        var dots = [1, 2, 4, 5, 7, 8, 10, 11];
-        for (var i = 0; i < dots.size(); i++) {
-            p = pol(cx, cy, R * 0.860, dots[i] * 30);
-            dc.fillCircle(p[0], p[1], dotR);
-        }
-        // thick batons at 3 / 6 / 9
-        dc.setPenWidth(s * 0.020);
-        for (var k = 0; k < 3; k++) {
-            var deg = (k + 3) * 90;
-            var pa = pol(cx, cy, R * 0.780, deg);
-            var pb = pol(cx, cy, R * 0.940, deg);
-            dc.drawLine(pa[0], pa[1], pb[0], pb[1]);
-        }
-        dc.setPenWidth(1);
-    }
-
-    // Big Barlow Condensed 12-hour numerals in lume colour.
-    function drawHourNumerals(dc as Dc, cx, cy, R, s) as Void {
-        dc.setColor(col(_pri), _bg);
-        var font = fHours();
-        for (var h = 1; h <= 12; h++) {
-            var p = pol(cx, cy, R * 0.680, h * 30);
-            dc.drawText(p[0], p[1], font, h.toString(),
-                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        }
-    }
-
-    // Inner 24-hour military ring in tan. The 15 slot is skipped when the
-    // date window occupies 3 o'clock, the 18 slot when the UTC sub-dial
-    // occupies 6 o'clock (they would collide with window / battery row).
-    function draw24Ring(dc as Dc, cx, cy, R, s) as Void {
-        dc.setColor(col(_tan), _bg);
-        var font = fRing();
-        for (var h = 0; h < 12; h++) {
-            if (h == 3 && _dateWin) {
-                continue;
-            }
-            if (h == 6 && _utcOn) {
-                continue;
-            }
-            var v = (h == 0) ? 24 : h + 12;
-            var p = pol(cx, cy, R * 0.500, h * 30);
-            dc.drawText(p[0], p[1], font, v.toString(),
-                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        }
-    }
-
-    // Sunrise marker + next sun event readout under the 24 marker.
-    function drawSunReadout(dc as Dc, cx, cy, R, s) as Void {
-        var iy = cy - R * 0.370;
-        var r = s * 0.020;
-        dc.setColor(col(_tan), _bg);
-        dc.fillCircle(cx, iy, r);
-        dc.setColor(_bg, _bg);
-        dc.fillRectangle(cx - r - 1, iy, 2 * r + 2, r + 2);
-        dc.setColor(col(_tan), _bg);
-        dc.setPenWidth(s * 0.005);
-        dc.drawLine(cx - r * 2.2, iy, cx + r * 2.2, iy);
-        dc.drawLine(cx, iy - r - s * 0.012, cx, iy - r - 1);
-        dc.drawLine(cx - r * 1.5, iy - r * 0.9, cx - r * 0.9, iy - r * 0.5);
-        dc.drawLine(cx + r * 1.5, iy - r * 0.9, cx + r * 0.9, iy - r * 0.5);
-        dc.setPenWidth(1);
-
-        var txt = sunReadout();
-        if (txt != null) {
-            dc.setColor(col(_pri), _bg);
-            dc.drawText(cx, cy - R * 0.245, fTele(), txt,
-                        Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        }
-    }
-
-    // Centre reticle: quadrant arcs + crosshair arms stopping before the
-    // date box, sub-dial, sun readout and the 21 numeral.
-    function drawReticle(dc as Dc, cx, cy, R, s) as Void {
-        dc.setColor(col(_dim), _bg);
-        dc.setPenWidth(s * 0.003);
-        var ar = R * 0.170;
-        var quads = [45, 135, 225, 315];
-        for (var i = 0; i < 4; i++) {
-            var a0 = quads[i] - 20;
-            var a1 = quads[i] + 20;
-            drawArcSteps(dc, cx, cy, ar, a0, a1);
-        }
-        // crosshair arms: N stops short of the sun readout, S at the
-        // sub-dial rim, E at the date box, W before the 21 numeral
-        dc.drawLine(cx, cy - R * 0.050, cx, cy - R * 0.130);
-        dc.drawLine(cx, cy + R * 0.050, cx, cy + R * 0.170);
-        dc.drawLine(cx + R * 0.050, cy, cx + R * 0.240, cy);
-        dc.drawLine(cx - R * 0.050, cy, cx - R * 0.440, cy);
-        dc.setPenWidth(1);
-    }
-
-    // Approximate an arc with short segments (drawArc angles run from 3 o'clock).
-    function drawArcSteps(dc as Dc, cx, cy, r, a0, a1) as Void {
-        var steps = 8;
-        var da = (a1 - a0) / steps;
-        var p = pol(cx, cy, r, a0);
-        for (var i = 1; i <= steps; i++) {
-            var p2 = pol(cx, cy, r, a0 + da * i);
-            dc.drawLine(p[0], p[1], p2[0], p2[1]);
-            p = p2;
-        }
-    }
-
-    // Date window at 3 o'clock: thin dark-grey frame, all-caps weekday + day.
-    function drawDateWindow(dc as Dc, cx, cy, R, s) as Void {
-        var wW = R * 0.37;
-        var wH = R * 0.12;
-        var wcx = cx + R * 0.43;
-        var x0 = wcx - wW / 2;
-        var y0 = cy - wH / 2;
-        dc.setColor(_bg, _bg);
-        dc.fillRectangle(x0, y0, wW, wH);
-        dc.setColor(col(_dim), _bg);
-        dc.setPenWidth(s * 0.003);
-        dc.drawRectangle(x0, y0, wW, wH);
-        dc.setPenWidth(1);
-        dc.setColor(col(_pri), _bg);
-        dc.drawText(wcx, cy, fRing(), dayAbbr() + " " + dayOfMonth(),
+        var comp = getComplication(_slotDateId);
+        var txt = fitText(dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.round(DATE_X * _k + _dateTrack / 2.0),
+                    Math.round(DATE_Y * _k),
+                    _fDate, txt,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // UTC sub-dial at 6 o'clock: hairline ring, UTC label, HH:MM, battery.
-    function drawSubdial(dc as Dc, cx, cy, R, s) as Void {
-        var scx = cx;
-        var scy = cy + R * 0.36;
-        var sr = R * 0.19;
-        dc.setColor(col(_dim), _bg);
-        dc.setPenWidth(s * 0.0025);
-        dc.drawCircle(scx, scy, sr);
-        dc.setPenWidth(1);
-        dc.setColor(col(_pri), _bg);
-        dc.drawText(scx, scy - sr * 0.55, fTele(), "UTC",
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(scx, scy, fDial(), utcString(),
-                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-        if (_batOn) {
-            var by = scy + sr * 0.55;
-            var bw = s * 0.045;
-            var bh = s * 0.022;
-            var bx = scx - s * 0.075;
-            dc.setColor(col(_pri), _bg);
-            dc.setPenWidth(1);
-            dc.drawRectangle(bx, by - bh / 2, bw, bh);
-            dc.fillRectangle(bx + bw, by - bh / 4, s * 0.006, bh / 2);
-            var lvl = batteryLevel();
-            var fw = (bw - 3) * lvl / 100.0;
-            if (fw > 0) {
-                dc.fillRectangle(bx + 1, by - bh / 2 + 1, fw, bh - 2);
-            }
-            dc.drawText(bx + bw + s * 0.055, by, fTele(), batteryLabel(),
+    function drawSubdialSlot(dc as Dc) as Void {
+        if (_slotSubId == null or
+            _slotSubId.getType() == Complications.COMPLICATION_TYPE_BATTERY) {
+            drawUtcTime(dc);
+            drawBattery(dc);
+            return;
+        }
+
+        var comp = getComplication(_slotSubId);
+        var label = complicationLabel(comp);
+        var value = complicationValue(_slotSubId, comp);
+
+        // A different complication replaces the default UTC layout, so hide
+        // the static UTC label and the original battery row in the sub-dial.
+        dc.setColor(FACE_BG, FACE_BG);
+        fillDesignRect(dc, 460.69, 628.01, 102.62, 49.08);
+        fillDesignRect(dc, 431.69, 745.13, 165.09, 50.2);
+
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        if (label.length() > 0) {
+            var l = fitText(dc, label, _fSun, 200.78 * _k);
+            dc.drawText(Math.round(UTC_X * _k + _sunTrack / 2.0),
+                        Math.round(651.99 * _k),
+                        _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
+        var v = fitText(dc, value, _fDate, 211.94 * _k);
+        dc.drawText(Math.round(UTC_X * _k + _dateTrack / 2.0),
+                    Math.round(UTC_Y * _k),
+                    _fDate, v,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // Lower edge flavour text bent along the dial arc (left of the 6 o'clock
-    // baton and right of it), plus the wordmark at the bottom.
-    function drawFooter(dc as Dc, cx, cy, R, s) as Void {
-        dc.setColor(col(_mut), _bg);
-        if (_code.length() > 0) {
-            curvedText(dc, cx, cy, R * 0.80, 190, _code, fTele(), s);
+    function drawSunSlot(dc as Dc) as Void {
+        if (_slotSunId == null) {
+            drawSunReadout(dc);
+            return;
         }
-        if (_desig.length() > 0) {
-            curvedText(dc, cx, cy, R * 0.80, 166, _desig, fTele(), s);
+        var t = _slotSunId.getType();
+        if (t == Complications.COMPLICATION_TYPE_SUNRISE or
+            t == Complications.COMPLICATION_TYPE_SUNSET) {
+            drawSunReadout(dc);
+            return;
         }
-        // wordmark bitmap is 108x16; scale it to ~15% of the dial width
-        var wm = WatchUi.loadResource(Rez.Drawables.GarminWordmark) as WatchUi.BitmapResource;
-        var ww = s * 0.15;
-        var wh = ww * 16.0 / 108.0;
-        dc.drawScaledBitmap(cx - ww / 2, cy + R * 0.95 - wh / 2, ww, wh, wm);
+
+        var comp = getComplication(_slotSunId);
+        var label = complicationLabel(comp);
+        var value = complicationValue(_slotSunId, comp);
+        var txt = value;
+        if (label.length() > 0) {
+            txt = label + " " + value;
+        }
+        txt = fitText(dc, txt, _fSun, 368.1 * _k);
+        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(Math.round(SUN_X * _k + _sunTrack / 2.0),
+                    Math.round(SUN_Y * _k),
+                    _fSun, txt,
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // Gunmetal syringe hands with lume inlays + needle seconds hand.
-    function drawHands(dc as Dc, cx, cy, R, s) as Void {
-        var ct = System.getClockTime();
-        var hourAng = ((ct.hour % 12) + ct.min / 60.0) * 30.0;
-        var minAng = (ct.min + ct.sec / 60.0) * 6.0;
-        var secAng = ct.sec * 6.0;
+    function fillDesignRect(dc as Dc, x as Numeric, y as Numeric, w as Numeric, h as Numeric) as Void {
+        dc.fillRectangle(Math.round(x * _k), Math.round(y * _k),
+                         Math.max(1, Math.round(w * _k)),
+                         Math.max(1, Math.round(h * _k)));
+    }
 
-        // hour hand: gunmetal syringe body (narrow neck to ~30% of length,
-        // broad shoulder at ~62%, pointed tip) with a fat kite lume inlay:
-        // pointed at 0.16R, widest at the shoulder station, point at 0.45R.
-        // NOTE: station distances are fractions of R, widths of S.
-        drawHand(dc, cx, cy, hourAng, R * 0.52, R * 0.06,
-                 s * 0.013, R * 0.156, s * 0.030, R * 0.322, R * 0.52,
-                 s * 0.002, R * 0.16, s * 0.024, R * 0.45, col(_body), col(_pri));
-        // minute hand: same syringe silhouette, longer and slimmer
-        drawHand(dc, cx, cy, minAng, R * 0.77, R * 0.06,
-                 s * 0.010, R * 0.23, s * 0.020, R * 0.46, R * 0.77,
-                 s * 0.002, R * 0.24, s * 0.015, R * 0.66, col(_body), col(_pri));
+    function fitText(dc as Dc, text as String, font, maxWidth as Number) as String {
+        var t = text.toUpper();
+        while (t.length() > 1 and dc.getTextWidthInPixels(t, font) > maxWidth) {
+            t = t.substring(0, t.length() - 1);
+        }
+        return t;
+    }
+
+    function getComplication(id) {
+        try {
+            return Complications.getComplication(id);
+        } catch (ex instanceof Lang.Exception) {
+            return null;
+        }
+    }
+
+    function complicationLabel(comp) as String {
+        if (comp == null) {
+            return "";
+        }
+        try {
+            var label = comp.shortLabel;
+            if (label == null) {
+                label = comp.longLabel;
+            }
+            if (label == null) {
+                return "";
+            }
+            return (label as String).toUpper();
+        } catch (ex instanceof Lang.Exception) {
+            return "";
+        }
+    }
+
+    function complicationValue(id, comp) as String {
+        if (comp == null) {
+            return "--";
+        }
+        try {
+            var v = comp.value;
+            if (v == null) {
+                return "--";
+            }
+            var t = id.getType();
+            if (v instanceof Lang.String) {
+                return (v as String).toUpper();
+            }
+            if (t == Complications.COMPLICATION_TYPE_SUNRISE or
+                t == Complications.COMPLICATION_TYPE_SUNSET) {
+                return secsHm(v.toNumber());
+            }
+            if (t == Complications.COMPLICATION_TYPE_BATTERY) {
+                return Math.round(v).toString() + "%";
+            }
+            return v.toString().toUpper();
+        } catch (ex instanceof Lang.Exception) {
+            return "--";
+        }
+    }
+
+    // --------------------------------------------------------------- hands
+
+    function drawHands(dc as Dc, ct) as Void {
+        var hourDeg = ((ct.hour % 12) + ct.min / 60.0 + ct.sec / 3600.0) * 30.0;
+        var minuteDeg = (ct.min + ct.sec / 60.0) * 6.0;
+
+        drawRotatedHand(dc, _hourHand,
+                         _hourHand.getWidth() / 2.0, _hourHand.getHeight() / 2.0,
+                         hourDeg - HOUR_BASE_ANGLE);
+        drawRotatedHand(dc, _minuteHand,
+                         _minuteHand.getWidth() / 2.0, _minuteHand.getHeight() / 2.0,
+                         minuteDeg - MINUTE_BASE_ANGLE);
 
         if (_secOn and !_sleep) {
-            var tail = pol(cx, cy, -R * 0.06, secAng);
-            var tip = pol(cx, cy, R * 0.84, secAng);
-            var lumeA = pol(cx, cy, R * 0.54, secAng);
-            var lumeB = pol(cx, cy, R * 0.62, secAng);
-            var redA = pol(cx, cy, R * 0.64, secAng);
-            // grey counterweight wedge on the tail side
-            dc.setPenWidth(1);
-            drawWedge(dc, cx, cy, secAng, R * 0.05, R * 0.23, s * 0.006, s * 0.012, col(_stl));
-            // needle, lume insert, then the red tip over the outer segment
-            dc.setColor(col(_stl), _bg);
-            dc.setPenWidth(s * 0.005);
-            dc.drawLine(tail[0], tail[1], tip[0], tip[1]);
-            dc.setColor(col(_pri), _bg);
-            dc.setPenWidth(s * 0.012);
-            dc.drawLine(lumeA[0], lumeA[1], lumeB[0], lumeB[1]);
-            dc.setColor(col(_red), _bg);
-            dc.setPenWidth(s * 0.006);
-            dc.drawLine(redA[0], redA[1], tip[0], tip[1]);
+            drawRotatedHand(dc, _secondHand,
+                             _secondHand.getWidth() / 2.0, _secondHand.getHeight() / 2.0,
+                             ct.sec * 6.0 - SECOND_BASE_ANGLE);
         }
-
-        // compact centre hub: gunmetal ring, dark hole
-        dc.setColor(col(_body), _bg);
-        dc.fillCircle(cx, cy, s * 0.032);
-        dc.setColor(_bg, _bg);
-        dc.fillCircle(cx, cy, s * 0.016);
     }
 
-    // Syringe hand: gunmetal body polygon + lume inlay polygon, both rotated
-    // by ang. Widths are half-widths at the neck / shoulder stations.
-    function drawHand(dc as Dc, cx, cy, ang, len, tail,
-                      neckW, neckAt, shoulderW, shoulderAt, tipLen,
-                      inNeckW, inNeckAt, inShoulderW, inTip, bodyCol, lumeCol) as Void {
-        var a = ang * Math.PI / 180.0;
-        var cs = Math.cos(a);
-        var sn = Math.sin(a);
-        var body = [[-neckW, tail], [-neckW, -neckAt], [-shoulderW, -shoulderAt],
-                    [0, -tipLen], [shoulderW, -shoulderAt], [neckW, -neckAt],
-                    [neckW, tail]];
-        dc.setColor(bodyCol, _bg);
-        dc.fillPolygon(rotPts(body, cx, cy, cs, sn));
-        var lume = [[-inNeckW, -inNeckAt], [-inShoulderW, -shoulderAt],
-                    [0, -inTip], [inShoulderW, -shoulderAt], [inNeckW, -inNeckAt]];
-        dc.setColor(lumeCol, _bg);
-        dc.fillPolygon(rotPts(lume, cx, cy, cs, sn));
+    // Rotate a hand bitmap about its pivot (measured inside the crop) and
+    // place that pivot at the centre of the dial.
+    function drawRotatedHand(dc as Dc, bmp, anchorX, anchorY, deltaDeg) as Void {
+        var xform = new Graphics.AffineTransform();
+        xform.rotate(deltaDeg * Math.PI / 180.0);
+        xform.translate(-anchorX, -anchorY);
+        dc.drawBitmap2(_cx, _cy, bmp, {
+            :transform => xform,
+            :filterMode => Graphics.FILTER_MODE_BILINEAR
+        });
     }
 
-    // Tapered counterweight wedge from r0 to r1 along ang.
-    function drawWedge(dc as Dc, cx, cy, ang, r0, r1, w0, w1, fillCol) as Void {
-        var a = ang * Math.PI / 180.0;
-        var cs = Math.cos(a);
-        var sn = Math.sin(a);
-        var pts = [[-w0, r0], [-w1, r1], [w1, r1], [w0, r0]];
-        dc.setColor(fillCol, _bg);
-        dc.fillPolygon(rotPts(pts, cx, cy, cs, sn));
-    }
-
-    function rotPts(pts, cx, cy, cs, sn) {
-        var out = [];
-        for (var i = 0; i < pts.size(); i++) {
-            var x = pts[i][0];
-            var y = pts[i][1];
-            out.add([cx + x * cs - y * sn, cy + x * sn + y * cs]);
-        }
-        return out;
-    }
-
-    // ------------------------------------------------------------ helpers
+    // ------------------------------------------------------------- helpers
 
     function batteryLevel() as Number {
         try {
@@ -671,7 +677,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             if (st != null) {
                 var b = st.battery;
                 if (b != null and b >= 0 and b <= 100) {
-                    // battery is a Float; round + convert like the SDK samples
                     return (b + 0.5).toNumber();
                 }
             }
@@ -680,27 +685,27 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         return 0;
     }
 
-    function batteryLabel() as String {
-        return batteryLevel().toString() + "%";
+    function weekdayAbbr(d as Number) as String {
+        if (d < 1 or d > 7) {
+            return "";
+        }
+        return WEEKDAYS[d];
     }
 
-    function utcString() as String {
-        var t = Time.now().value() + _uoff * 3600;
-        t = t % 86400;
-        if (t < 0) {
-            t = t + 86400;
+    function pad2(v as Number) as String {
+        if (v < 10) {
+            return "0" + v.toString();
         }
-        var hh = Math.floor(t / 3600);
-        var mm = Math.floor((t - hh * 3600) / 60);
-        return pad2(hh) + ":" + pad2(mm);
+        return v.toString();
     }
 
     // "SUNSET 16:53" / "SUNRISE 06:12" — whichever event comes next.
-    function sunReadout() as String or Null {
-        var sunS = sunSecs(_sunId);
-        var setS = sunSecs(_setId);
+    // A readable placeholder is used when the complication has no value yet.
+    function sunReadout() as String {
+        var sunS = sunSecs(_sunriseId);
+        var setS = sunSecs(_sunsetId);
         if (sunS == null and setS == null) {
-            return null;
+            return "SUNSET --:--";
         }
         if (sunS == null) {
             return "SUNSET " + secsHm(setS);
@@ -752,8 +757,8 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function secsHm(secs as Number) as String {
-        var hh = Math.floor(secs / 3600);
-        var mm = Math.floor((secs - hh * 3600) / 60);
+        var hh = Math.floor(secs / 3600) as Number;
+        var mm = Math.floor((secs - hh * 3600) / 60) as Number;
         return pad2(hh) + ":" + pad2(mm);
     }
 
@@ -786,43 +791,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         if (ch.equals("8")) { return 8; }
         if (ch.equals("9")) { return 9; }
         return -1;
-    }
-
-    function pad2(v as Number) as String {
-        var s = Lang.format("$1$", [v]);
-        if (v < 10) {
-            s = "0" + s;
-        }
-        return s;
-    }
-
-    // Weekday abbreviation from the clock date (Zeller's congruence).
-    function dayAbbr() as String {
-        var info = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
-        var y = info.year;
-        var m = info.month;
-        var d = info.day;
-        if (m < 3) {
-            m = m + 12;
-            y = y - 1;
-        }
-        var K = y % 100;
-        var J = Math.floor(y / 100);
-        var h = (d + Math.floor((13 * (m + 1)) / 5) + K +
-                 Math.floor(K / 4) + Math.floor(J / 4) + 5 * J) % 7;
-        // h: 0 = Saturday .. 6 = Friday
-        if (h == 0) { return "SAT"; }
-        if (h == 1) { return "SUN"; }
-        if (h == 2) { return "MON"; }
-        if (h == 3) { return "TUE"; }
-        if (h == 4) { return "WED"; }
-        if (h == 5) { return "THU"; }
-        return "FRI";
-    }
-
-    function dayOfMonth() as String {
-        var info = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
-        return info.day.toString();
     }
 
 }

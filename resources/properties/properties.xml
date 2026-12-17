@@ -1,84 +1,14 @@
 <?xml version="1.0"?>
 <resources xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-
-    <!-- On-watch settings, also editable from the Connect IQ app on the phone.
-         The same keys are read by the watch face and written by the on-watch
-         menu (tap the face to open it). All toggles are stored as booleans,
-         the theme as a number (0..3), the UTC offset as a number (-12..14)
-         and the two text fields as strings. -->
+    <!-- The design is locked to the supplied reference artwork.  The only
+         visual preference is whether the second hand is shown. -->
     <properties>
-        <!-- 0 = tactical lume (cream/tan), 1 = stealth red, 2 = stealth green, 3 = arctic -->
-        <property id="theme" type="number">0</property>
-        <!-- inner 24-hour ring with sunrise marker -->
-        <property id="ring24" type="boolean">true</property>
-        <!-- outer minute track with 05..60 numerals -->
-        <property id="track" type="boolean">true</property>
-        <!-- date window at 3 o'clock -->
-        <property id="date" type="boolean">true</property>
-        <!-- UTC sub-dial at 6 o'clock -->
-        <property id="utc" type="boolean">true</property>
-        <!-- UTC offset in hours for the sub-dial -->
-        <property id="utcOffset" type="number">0</property>
-        <!-- battery level + icon inside the UTC sub-dial -->
-        <property id="bat" type="boolean">true</property>
-        <!-- sweeping second hand -->
         <property id="sec" type="boolean">true</property>
-        <!-- small text at the lower right of the dial -->
-        <property id="designation" type="string">STEALTH</property>
-        <!-- small text at the lower left of the dial -->
-        <property id="refcode" type="string">BU13</property>
     </properties>
 
-    <strings>
-        <string id="appName">Analogue Tactical</string>
-        <string id="themeTitle">Theme</string>
-        <string id="ringTitle">24-hour ring</string>
-        <string id="trackTitle">Minute track</string>
-        <string id="dateTitle">Date window</string>
-        <string id="utcTitle">UTC sub-dial</string>
-        <string id="utcOffTitle">UTC offset</string>
-        <string id="batTitle">Battery in sub-dial</string>
-        <string id="secTitle">Second hand</string>
-        <string id="desigTitle">Designation text</string>
-        <string id="codeTitle">Model code</string>
-    </strings>
-
     <settings>
-        <setting propertyKey="@Properties.theme" title="@Strings.themeTitle">
-            <settingConfig type="list">
-                <listEntry value="0">Tactical lume</listEntry>
-                <listEntry value="1">Stealth red</listEntry>
-                <listEntry value="2">Stealth green</listEntry>
-                <listEntry value="3">Arctic</listEntry>
-            </settingConfig>
-        </setting>
-        <setting propertyKey="@Properties.ring24" title="@Strings.ringTitle">
+        <setting propertyKey="@Properties.sec" title="@Strings.SecondHandTitle">
             <settingConfig type="boolean" />
-        </setting>
-        <setting propertyKey="@Properties.track" title="@Strings.trackTitle">
-            <settingConfig type="boolean" />
-        </setting>
-        <setting propertyKey="@Properties.date" title="@Strings.dateTitle">
-            <settingConfig type="boolean" />
-        </setting>
-        <setting propertyKey="@Properties.utc" title="@Strings.utcTitle">
-            <settingConfig type="boolean" />
-        </setting>
-        <setting propertyKey="@Properties.utcOffset" title="@Strings.utcOffTitle">
-            <settingConfig type="numeric" min="-12" max="14" />
-        </setting>
-        <setting propertyKey="@Properties.bat" title="@Strings.batTitle">
-            <settingConfig type="boolean" />
-        </setting>
-        <setting propertyKey="@Properties.sec" title="@Strings.secTitle">
-            <settingConfig type="boolean" />
-        </setting>
-        <setting propertyKey="@Properties.designation" title="@Strings.desigTitle">
-            <settingConfig type="alphaNumeric" maxLength="12" />
-        </setting>
-        <setting propertyKey="@Properties.refcode" title="@Strings.codeTitle">
-            <settingConfig type="alphaNumeric" maxLength="8" />
         </setting>
     </settings>
-
 </resources>
