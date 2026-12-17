@@ -22,12 +22,12 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(
 
 # name, ttf file, pixel size, charset
 FONTS = [
-    ("hours_lg", "BarlowCondensed-Bold.ttf", 40, "0123456789"),
-    ("ring_24h", "BarlowCondensed-SemiBold.ttf", 17,
+    ("hours_lg", "BarlowCondensed-Bold.ttf", 68, "0123456789"),
+    ("ring_24h", "BarlowCondensed-SemiBold.ttf", 20,
      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 "),
-    ("telemetry", "BarlowCondensed-Medium.ttf", 15,
+    ("telemetry", "BarlowCondensed-Medium.ttf", 16,
      "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:% "),
-    ("bezel_min", "BarlowCondensed-Medium.ttf", 12, "0123456789"),
+    ("dialtime", "BarlowCondensed-Medium.ttf", 26, "0123456789:"),
 ]
 
 PAD = 1  # px padding between glyphs in the atlas (BMFont "spacing")

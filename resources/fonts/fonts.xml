@@ -10,7 +10,7 @@
         <font id="hoursLg" filename="hours_lg.fnt" filter="0123456789" />
         <font id="ring24h" filename="ring_24h.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 " />
         <font id="telemetry" filename="telemetry.fnt" filter="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:% " />
-        <font id="bezelMin" filename="bezel_min.fnt" filter="0123456789" />
+        <font id="dialtime" filename="dialtime.fnt" filter="0123456789:" />
     </fonts>
 
 </resources>
