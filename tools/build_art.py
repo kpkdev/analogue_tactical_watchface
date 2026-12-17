@@ -98,6 +98,31 @@ def resize_rgba(im, width, height, harden_alpha=False):
     return Image.fromarray(np.uint8(np.clip(out * 255.0 + 0.5, 0, 255)))
 
 
+def tint_lume_edge(im):
+    """Use the palette's olive midtone on the lume's antialiased boundary."""
+    arr = np.asarray(im.convert("RGBA")).astype(np.float32)
+    lum = arr[:, :, :3] @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    edge = (arr[:, :, 3] > 128) & (lum > 110) & (lum < 165)
+    arr[:, :, :3][edge] = np.array([170, 170, 85], dtype=np.float32)
+    return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
+
+
+def tint_silhouette_edge(im):
+    """Use the palette's dark olive midtone around the outer hand edge."""
+    arr = np.asarray(im.convert("RGBA")).astype(np.float32)
+    opaque = arr[:, :, 3] > 128
+    padded = np.pad(opaque, 1, mode="constant", constant_values=False)
+    neighbours = np.zeros_like(opaque)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy != 0 or dx != 0:
+                neighbours |= padded[1 + dy:1 + dy + opaque.shape[0],
+                                       1 + dx:1 + dx + opaque.shape[1]]
+    edge = opaque & ~neighbours
+    arr[:, :, :3][edge] = np.array([85, 85, 0], dtype=np.float32)
+    return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
+
+
 def write_drawables_xml(width, include_launcher):
     target = D.resource_dir(width) / "drawables"
     entries = []
@@ -127,6 +152,9 @@ def build_hands(width):
         if out_w < 1 or out_h < 1:
             raise RuntimeError("empty hand crop for %s" % spec["file"])
         resized = resize_rgba(crop, out_w, out_h, width <= 280)
+        if width <= 280:
+            resized = tint_lume_edge(resized)
+            resized = tint_silhouette_edge(resized)
         resized.save(target / (spec["file"].replace("_hand.webp", "_hand.png")), optimize=True)
         print("  %-6s %dx%d" % (spec["id"], out_w, out_h))
 
