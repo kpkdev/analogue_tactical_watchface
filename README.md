@@ -15,6 +15,9 @@ procedural approximation.
   (fine tick ring and outer rim blocks) has been removed from the artwork.
   The remaining dial is then scaled back up from the 918px cut-out to fill
   the full screen; live text, hand sprites and hit areas scale with it.
+- **Corrected 24-hour label** — the supplied ring had `18` above the 7
+  where it should read `19`; the production background now uses the matching
+  `9` glyph from the large numeral 9 in the same artwork.
 - **Live values** — date (`THU 17`), UTC (`09:20`), battery percentage and the
   next sun event are redrawn with Garmin's built-in **Roboto Condensed**
   Regular system vector font. Its size is fitted to the reference lettering

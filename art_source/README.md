@@ -5,7 +5,7 @@ of truth. They are not compiled directly.
 
 | File | Role |
 | --- | --- |
-| `face_base.webp` | 1024×1024 background dial without hands (contains sample live values) |
+| `face_base.webp` | 1024×1024 background dial without hands; the 24-hour marker above 7 is corrected from `18` to `19` (contains sample live values) |
 | `hour_hand.webp` | 1024×1024 hour-hand layer in its supplied orientation |
 | `minute_hand.webp` | 1024×1024 minute-hand layer in its supplied orientation |
 | `second_hand.webp` | 1024×1024 second-hand layer in its supplied orientation |
@@ -20,3 +20,7 @@ screen size. The live watch-face text uses Garmin's built-in Roboto Condensed
 system vector font; `tools/render_mockup.py` uses the bundled Roboto Condensed
 TTF for a close offline match. The 1024×1024 reference is kept for visual
 comparison only.
+
+The supplied reference still shows the original `18` at that 24-hour marker;
+the production background corrects it to `19` using the matching 9 glyph from
+the large numeral 9 in the same artwork.
