@@ -586,14 +586,15 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
         // hour hand: gunmetal syringe body (narrow neck to ~30% of length,
         // broad shoulder at ~62%, pointed tip) with a fat kite lume inlay:
-        // pointed at 0.16R, widest at the shoulder station, point at 0.45R
+        // pointed at 0.16R, widest at the shoulder station, point at 0.45R.
+        // NOTE: station distances are fractions of R, widths of S.
         drawHand(dc, cx, cy, hourAng, R * 0.52, R * 0.06,
-                 s * 0.013, s * 0.15, s * 0.030, s * 0.32, R * 0.52,
-                 s * 0.002, s * 0.16, s * 0.024, R * 0.45, col(_body), col(_pri));
-        // minute hand
+                 s * 0.013, R * 0.156, s * 0.030, R * 0.322, R * 0.52,
+                 s * 0.002, R * 0.16, s * 0.024, R * 0.45, col(_body), col(_pri));
+        // minute hand: same syringe silhouette, longer and slimmer
         drawHand(dc, cx, cy, minAng, R * 0.77, R * 0.06,
-                 s * 0.010, s * 0.18, s * 0.020, s * 0.36, R * 0.77,
-                 s * 0.005, s * 0.20, s * 0.011, R * 0.66, col(_body), col(_pri));
+                 s * 0.010, R * 0.23, s * 0.020, R * 0.46, R * 0.77,
+                 s * 0.002, R * 0.24, s * 0.015, R * 0.66, col(_body), col(_pri));
 
         if (_secOn and !_sleep) {
             var tail = pol(cx, cy, -R * 0.06, secAng);

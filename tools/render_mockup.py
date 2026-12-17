@@ -187,10 +187,10 @@ def hand(angle, length, tail, neck_w, neck_at, sh_w, sh_at, tip,
         d.polygon(world, fill=fill)
 
 
-hand((hh % 12 + mm / 60.0) * 30, R * 0.52, R * 0.06, S * 0.013, S * 0.15,
-     S * 0.030, S * 0.32, R * 0.52, S * 0.002, S * 0.16, S * 0.024, R * 0.45)
-hand((mm + ss / 60.0) * 6, R * 0.77, R * 0.06, S * 0.010, S * 0.18,
-     S * 0.020, S * 0.36, R * 0.77, S * 0.005, S * 0.20, S * 0.011, R * 0.66)
+hand((hh % 12 + mm / 60.0) * 30, R * 0.52, R * 0.06, S * 0.013, R * 0.156,
+     S * 0.030, R * 0.322, R * 0.52, S * 0.002, R * 0.16, S * 0.024, R * 0.45)
+hand((mm + ss / 60.0) * 6, R * 0.77, R * 0.06, S * 0.010, R * 0.23,
+     S * 0.020, R * 0.46, R * 0.77, S * 0.002, R * 0.24, S * 0.015, R * 0.66)
 
 # seconds hand: grey needle, lume insert, red tip, grey counterweight wedge
 a = math.radians(ss * 6)
