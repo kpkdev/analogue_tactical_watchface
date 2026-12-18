@@ -200,6 +200,65 @@ def mip_ring_mid(face, mask):
     arr[mask, 2] = 118.0 * 0.88
     return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
 
+
+OLD_SUBDIAL = (512.0, 714.0)
+OLD_SUBDIAL_R = 118
+NEW_SUBDIAL = (610.0, 855.0)
+
+
+def inpaint(arr, mask, iterations=40):
+    work = arr.copy()
+    work[mask] = arr[~mask].mean(axis=0)
+    for _ in range(iterations):
+        avg = np.zeros_like(work)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            avg += np.roll(work, (dy, dx), axis=(0, 1))
+        avg *= 0.25
+        work[mask] = avg[mask]
+    return work
+
+
+def move_subdial(view_base):
+    """Erase the 6 o'clock sub-dial and re-place it where the hands cross
+    least (just right of 6, between the 6 and 5 numerals).  The ring sprite
+    is scaled down so it fits the clear patch without covering any artwork."""
+    arr = np.asarray(view_base.convert("RGB")).astype(np.float32)
+    lum = arr.max(axis=2)
+    yy, xx = np.indices(lum.shape)
+    dx = xx - OLD_SUBDIAL[0]
+    dy = yy - OLD_SUBDIAL[1]
+    dist = np.sqrt(dx * dx + dy * dy)
+    old = (dist < OLD_SUBDIAL_R) & (lum > 35)
+    ring_only = old & (dist > 92)
+
+    # Sprite of the old ring (with its ticks) on transparent background.
+    x0, y0 = 397, 599
+    size = 230
+    sprite = np.zeros((size, size, 4), dtype=np.float32)
+    sprite[:, :, :3] = arr[y0:y0 + size, x0:x0 + size]
+    sprite[:, :, 3] = ring_only[y0:y0 + size, x0:x0 + size] * 255.0
+    sp = Image.fromarray(np.uint8(sprite)).resize((120, 120), Image.Resampling.LANCZOS)
+    sp_arr = np.asarray(sp).astype(np.float32)
+
+    # Erase the whole old sub-dial disc (ring, UTC label, battery icon) and
+    # replace it with the level/noise of the surrounding dark dial texture.
+    emask = dist < OLD_SUBDIAL_R
+    filled = arr.copy()
+    ann = (dist > 120) & (dist < 170) & (lum < 40)
+    mean = arr[ann].mean(axis=0)
+    std = float(arr[ann].std())
+    rng = np.random.default_rng(0x52494E47)
+    noise = rng.normal(0.0, std, size=(int(emask.sum()), 1))
+    filled[emask] = np.clip(mean[None, :] + noise, 0, 255)
+
+    # Paste the scaled ring at the new spot.
+    nx = int(NEW_SUBDIAL[0]) - 60
+    ny = int(NEW_SUBDIAL[1]) - 60
+    a = (sp_arr[:, :, 3:4] / 255.0)
+    region = filled[ny:ny + 120, nx:nx + 120]
+    filled[ny:ny + 120, nx:nx + 120] = region * (1 - a) + sp_arr[:, :, :3] * a
+    return Image.fromarray(np.uint8(np.clip(filled + 0.5, 0, 255)))
+
 def write_drawables_xml(width, include_launcher):
     target = D.resource_dir(width) / "drawables"
     entries = []
@@ -242,6 +301,7 @@ def main():
     BUILD.mkdir(exist_ok=True)
     base = clean_base()
     view_base = make_view_base(base)
+    view_base = move_subdial(view_base)
     view_base.save(BUILD / "face_base_clean_1024.png", optimize=True)
 
     ring = ring_mask(view_base)

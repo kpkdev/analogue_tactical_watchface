@@ -36,11 +36,12 @@ const MIP_GESTURE_MS = 8000;
 // Text centres measured from the reference ink, in the 1024 design space.
 const DATE_X = 750.71;
 const DATE_Y = 514.23;
-// The label/value pair is shifted down so its ink block is centred on the
-// visual centre of the circular sub-dial (y ~= 714 in the 1024 design space).
-const SUBDIAL_X = 512.0;
-const SUBDIAL_LABEL_Y = 681.99;
-const SUBDIAL_VALUE_Y = 741.11;
+// Sub-dial moved to the clearest patch of the dial (just right of 6, between
+// the 6 and 5 numerals).  It sits outside the hour-hand reach, so only the
+// minute hand can ever pass over it.
+const SUBDIAL_X = 610.0;
+const SUBDIAL_LABEL_Y = 822.99;
+const SUBDIAL_VALUE_Y = 882.11;
 const SUN_X = 518.69;
 const SUN_Y = 374.24;
 
@@ -57,7 +58,7 @@ const FIT_SUN = 3;
 
 // Tap/highlight bounds of the three configurable fields, in design pixels.
 const SLOT_DATE_RECT = [641, 470, 223, 89];
-const SLOT_SUBDIAL_RECT = [376, 597, 272, 236];
+const SLOT_SUBDIAL_RECT = [510, 765, 200, 180];
 const SLOT_SUN_RECT = [367, 276, 303, 128];
 
 class AnalogueTacticalApp extends Application.AppBase {
@@ -622,21 +623,17 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var label = complicationLabel(comp);
         var value = complicationValue(_slotSubId, comp);
 
-        // Hide the printed UTC label and the original battery row; every
-        // selected sub-dial complication gets its own label and single value.
-        dc.setColor(faceBg(), faceBg());
-        fillDesignRect(dc, 460.69, 628.01, 102.62, 49.08);
-        fillDesignRect(dc, 431.69, 745.13, 165.09, 50.2);
-
+        // The old printed UTC label / battery row and the old ring are erased
+        // in build_art.py, so the relocated sub-dial needs no clearing.
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
-            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSun, 200.78 * _k);
+            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSun, 112.0 * _k);
             dc.drawText(Math.round(SUBDIAL_X * _k),
                         Math.round(SUBDIAL_LABEL_Y * _k),
                         _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
-        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fDate, 211.94 * _k);
+        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fDate, 118.0 * _k);
         dc.drawText(Math.round(SUBDIAL_X * _k),
                     Math.round(SUBDIAL_VALUE_Y * _k),
                     _fDate, v,

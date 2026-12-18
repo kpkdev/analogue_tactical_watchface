@@ -144,15 +144,10 @@ def main():
 
     paste_text(img, "date", args.date, size, ink)
     # The sub-dial is a single complication; show the default Battery selection.
-    for x, y, w, h in ((460.69, 628.01, 102.62, 49.08),
-                        (431.69, 745.13, 165.09, 50.2)):
-        draw.rectangle((int(round(x * scale)), int(round(y * scale)),
-                        int(round((x + w) * scale)), int(round((y + h) * scale))),
-                       fill=bg)
     paste_text_at(img, "BAT", D.FONT_METRICS[size]["sun"],
-                  (512.0 * scale, 681.99 * scale), ink)
+                  (610.0 * scale, 822.99 * scale), ink)
     paste_text_at(img, "%d%%" % level, D.FONT_METRICS[size]["date"],
-                  (512.0 * scale, 741.11 * scale), ink)
+                  (610.0 * scale, 882.11 * scale), ink)
     paste_text(img, "sun", args.sun, size, ink)
 
     img = img.convert("RGBA")
