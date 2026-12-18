@@ -93,7 +93,8 @@ mockup shown at `11:20:43` so the second hand is clear of the 9 marker.
 
 ## Build
 
-The build script finds the newest installed Connect IQ SDK automatically.
+The build script finds the newest Connect IQ SDK installed by the SDK
+Manager on macOS, Linux or Windows (Git Bash).
 Override it with `CONNECTIQ_SDK=/path/to/sdk` and the signing key with
 `CONNECTIQ_DEVELOPER_KEY=/path/to/key.der` if needed.
 
