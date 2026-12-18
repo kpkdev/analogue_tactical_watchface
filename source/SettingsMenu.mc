@@ -15,7 +15,7 @@ const RING_OFF = 1;
 // property; those values map to On/Off for a clean upgrade.
 function secondHandMode() as Number {
     try {
-        var v = Application.Properties.getValue("sec");
+        var v = Application.Properties.getValue("sec") as Lang.Object or Null;
         if (v == null) {
             return SEC_MODE_ON;
         }
@@ -59,7 +59,7 @@ function secondHandModeName(mode as Number) as String {
 
 function ringMode() as Number {
     try {
-        var v = Application.Properties.getValue("ring");
+        var v = Application.Properties.getValue("ring") as Lang.Object or Null;
         if (v == null) {
             return RING_DIM;
         }

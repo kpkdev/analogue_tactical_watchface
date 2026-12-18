@@ -248,3 +248,8 @@ Roboto Condensed TTF (set to Bold), licensed under the SIL Open Font License
 The originally supplied Barlow Condensed TTFs remain in `art_source/fonts/`
 as design-reference material under their own OFL licence
 ([`art_source/fonts/OFL.txt`](art_source/fonts/OFL.txt)).
+
+## Privacy
+
+See [PRIVACY_POLICY.md](PRIVACY_POLICY.md). The short version: no data is
+collected, stored, or transmitted. All sensor data stays on the watch.

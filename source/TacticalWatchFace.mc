@@ -188,12 +188,13 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     private var _lastMinute = -1;
     private var _sleep = false;
-    private var _burnInProtection = false;
     private var _secMode = SEC_MODE_ON;
     private var _ringMode = RING_DIM;
     private var _partialUpdatesAllowed = true;
     private var _lastSecond = -1;
     private var _gestureUntil = 0;
+    private var _lastCompUpdate = 0;
+    private var _subscribedIds as Array<Complications.Id> = [];
 
     private var _w = 454;
     private var _h = 454;
@@ -220,12 +221,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     // Full-screen cache of the static face layer (artwork + live text).
     private var _cache as Graphics.BufferedBitmapReference or Null;
     private var _cacheDirty = true;
-    private var _cacheMinute = -1;
 
     // Last fitted text per logical slot; fitText() only re-measures when the
     // input value actually changes.
-    private var _fitInput = [null, null, null, null];
-    private var _fitOutput = [null, null, null, null];
+    private var _fitInput as Array<String or Null> = [null, null, null, null];
+    private var _fitOutput as Array<String or Null> = [null, null, null, null];
 
     function initialize() {
         WatchFace.initialize();
@@ -237,12 +237,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _cx = _w / 2;
         _cy = _h / 2;
         _k = _w / 1024.0;
-
-        try {
-            _burnInProtection = System.getDeviceSettings().requiresBurnInProtection;
-        } catch (ex instanceof Lang.Exception) {
-            _burnInProtection = false;
-        }
 
         loadBackground();
         _hourHand = WatchUi.loadResource(Rez.Drawables.HourHand);
@@ -305,7 +299,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             _cache = null;
         }
         _cacheDirty = true;
-        _cacheMinute = -1;
     }
 
     // Static layer of drawFace(): the artwork, the three text fields and the
@@ -322,11 +315,10 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function rebuildCache(ct) as Void {
         _cacheDirty = false;
-        _cacheMinute = ct.min;
         if (_cache == null) {
             return;
         }
-        var bmp = _cache.get() as Graphics.BufferedBitmap;
+        var bmp = _cache.get();
         if (bmp == null) {
             return;
         }
@@ -334,7 +326,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         drawCacheContent(dc, ct);
-        drawSleepDim(dc);
     }
 
     // ------------------------------------------------- watch-face editor
@@ -363,7 +354,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var subId = null;
         var sunId = null;
         try {
-            var refs = settings.complicationSettings;
+            var refs = settings.complicationSettings as Array or Null;
             if (refs != null) {
                 for (var i = 0; i < refs.size(); i++) {
                     var ref = refs[i];
@@ -397,7 +388,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function subscribeActiveComplications() as Void {
         try {
-            Complications.unsubscribeFromAllUpdates();
+            // Unsubscribe only the IDs we previously subscribed to.
+            for (var i = 0; i < _subscribedIds.size(); i++) {
+                Complications.unsubscribeFromUpdates(_subscribedIds[i]);
+            }
+            _subscribedIds = [];
             subscribeIfAvailable(_sunriseId);
             subscribeIfAvailable(_sunsetId);
             subscribeIfAvailable(_slotDateId);
@@ -411,6 +406,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     function subscribeIfAvailable(id) as Void {
         if (id != null) {
             Complications.subscribeToUpdates(id);
+            _subscribedIds.add(id);
         }
     }
 
@@ -490,9 +486,17 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         WatchUi.requestUpdate();
     }
 
+    // Throttle complication-driven redraws so a live heart-rate feed can't
+    // repaint every second. The second hand is drawn outside the cache and
+    // is unaffected by this throttle.
     function onCompChange(id as Complications.Id) as Void {
-        _cacheDirty = true;
-        WatchUi.requestUpdate();
+        var ct = System.getClockTime();
+        var now = ct.hour * 3600 + ct.min * 60 + ct.sec;
+        if ((now - _lastCompUpdate >= 10) || (now < _lastCompUpdate)) {
+            _lastCompUpdate = now;
+            _cacheDirty = true;
+            WatchUi.requestUpdate();
+        }
     }
 
     // Called at start, on phone settings changes and after the on-watch
@@ -525,7 +529,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function onUpdate(dc as Dc) as Void {
         var ct = System.getClockTime();
-        if (_sleep and _burnInProtection) {
+        // AMOLED displays (width > 280) always use the minimal burn-in-safe
+        // layout when asleep, regardless of the requiresBurnInProtection flag.
+        // This avoids the simulator/real-device burn-in guard blanking the
+        // full artwork. MIP displays (260/280) keep the full face.
+        if (_sleep and _w > 280) {
             drawSleepLayout(dc, ct);
             _lastMinute = ct.min;
             _lastSecond = ct.sec;
@@ -588,15 +596,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
                     cy - Math.cos(mAng) * s * 0.37);
     }
 
-    function drawSleepDim(dc as Dc) as Void {
-        // AMOLED always-on mode: leave the artwork and hands visible but dim
-        // the whole face substantially and stop the second hand.
-        if (_sleep and _w >= 400) {
-            dc.setColor(0x99000000, 0x99000000);
-            dc.fillRectangle(0, 0, _w, _h);
-        }
-    }
-
     function drawFace(dc as Dc, ct) as Void {
         if (_bg != null) {
             dc.drawBitmap(0, 0, _bg);
@@ -606,7 +605,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         drawSubdialSlot(dc);
         drawSunSlot(dc);
         drawHands(dc, ct);
-        drawSleepDim(dc);
     }
 
     // In low-power mode Solar MIP displays call this every second.  Redraw
