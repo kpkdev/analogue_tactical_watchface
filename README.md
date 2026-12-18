@@ -15,8 +15,9 @@ artwork:
 ## Design
 
 - **Exact artwork** — the supplied base dial is used as the background, so the
-  textured dial, index dots, reticle, sun icon, date window, sub-dial ring and
-  static lettering all match the reference. The busy outer minute-track bezel
+  textured dial, index dots, reticle, sun icon, date window and static
+  lettering all match the reference. The old 6 o'clock sub-dial was removed
+  from the artwork. The busy outer minute-track bezel
   (fine tick ring and outer rim blocks) has been removed from the artwork.
   The remaining dial is then scaled back up from the 918px cut-out to fill
   the full screen; live text, hand sprites and hit areas scale with it.
@@ -45,13 +46,11 @@ artwork:
 - **Configurable complications** — the date window, sub-dial and sun row
   are three native watch-face editor complication slots. Their defaults are
   the original date, Battery and next-sun-event readout.
-- **Relocated battery sub-dial** — the sub-dial is no longer at 6 o'clock,
-  where the hour and minute hands covered it twice a day. It now sits at
-  design (610, 855), the clearest patch on the dial: outside the hour-hand
-  reach, so only the minute hand can briefly cross it. Its ring is scaled to
-  fit the patch and its text uses dedicated smaller fonts. The old sub-dial
-  artwork is erased in `tools/build_art.py`; the slot rectangle and edit-mode
-  hit areas follow.
+- **Lowest complication in sunrise style** — the old sub-dial ring is gone.
+  The lowest complication is drawn in the same style as the sunrise readout
+  at the top: the complication name on one centred row and its value on the
+  next, in the same font, size and ink. Its hit area covers the old sub-dial
+  box.
 - **24-hour ring: Dim / Off** — the inner 24-hour ring is dimmed by default
   (55 % luminance on AMOLED, mid-grey on the MIP monochrome ramp) and can be
   turned off entirely. `build_art.py` generates a background for each option;
@@ -74,8 +73,8 @@ luminance ramp:
   readable by brightness rather than hue; and
 - the textured background stays near-black, preserving the original depth.
 
-Live values use the matching ink `#E2DCC7` and sub-dial clearing uses
-`#0D0D0C`. `tools/build_art.py` applies this conversion only to the 260/280
+Live values use the matching ink `#E2DCC7`. `tools/build_art.py` applies
+this conversion only to the 260/280
 resources, and `tools/render_mockup.py` uses the same text and background
 colours for those sizes. The MIP preview above is a 2× upscale of the 280px
 mockup shown at `11:20:43` so the second hand is clear of the 9 marker.
@@ -179,14 +178,15 @@ The fēnix 8 native **Edit Watch Face** editor exposes three data fields:
 | Slot | Default selected type | Default display |
 | --- | --- | --- |
 | 1 — date window | Day of Week (`WEEKDAY_MONTHDAY`) | `THU 17` |
-| 2 — sub-dial | Battery | `BAT` / `98%` |
+| 2 — lowest complication | Battery | `BAT` / `98%` (two rows) |
 | 3 — sun row | Sunset | `SUNSET 16:53` / next sun event |
 
 Every slot lists the built-in Garmin complication types. Choosing a different
-type replaces that field: the date window shows the value, the sub-dial shows
-the complication's short label and value, and the sun row shows its label and
-value. The sub-dial is always a single complication: its default Battery
-selection shows only the battery percentage, with no UTC time mixed in.
+type replaces that field: the date window shows the value, the lowest
+complication shows its short label above its value in the sunrise style, and
+the sun row shows its label and value on one line. The lowest complication is
+always a single complication: its default Battery selection shows only the
+battery percentage, with no UTC time mixed in.
 
 The configuration uses the standard Connect IQ watch-face configuration API
 (`resources/configs/watchface.xml`), so it works with the on-device editor

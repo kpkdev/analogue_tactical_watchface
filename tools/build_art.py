@@ -220,29 +220,16 @@ def inpaint(arr, mask, iterations=40):
 
 
 def move_subdial(view_base):
-    """Erase the 6 o'clock sub-dial and re-place it where the hands cross
-    least (just right of 6, between the 6 and 5 numerals).  The ring sprite
-    is scaled down so it fits the clear patch without covering any artwork."""
+    """Erase the 6 o'clock sub-dial (ring, UTC label, battery icon).
+
+    The sub-dial is removed entirely; the lowest complication is drawn by the
+    watch face as two text rows in the style of the sunrise readout."""
     arr = np.asarray(view_base.convert("RGB")).astype(np.float32)
     lum = arr.max(axis=2)
     yy, xx = np.indices(lum.shape)
     dx = xx - OLD_SUBDIAL[0]
     dy = yy - OLD_SUBDIAL[1]
     dist = np.sqrt(dx * dx + dy * dy)
-    old = (dist < OLD_SUBDIAL_R) & (lum > 35)
-    ring_only = old & (dist > 92)
-
-    # Sprite of the old ring (with its ticks) on transparent background.
-    x0, y0 = 397, 599
-    size = 230
-    sprite = np.zeros((size, size, 4), dtype=np.float32)
-    sprite[:, :, :3] = arr[y0:y0 + size, x0:x0 + size]
-    sprite[:, :, 3] = ring_only[y0:y0 + size, x0:x0 + size] * 255.0
-    sp = Image.fromarray(np.uint8(sprite)).resize((120, 120), Image.Resampling.LANCZOS)
-    sp_arr = np.asarray(sp).astype(np.float32)
-
-    # Erase the whole old sub-dial disc (ring, UTC label, battery icon) and
-    # replace it with the level/noise of the surrounding dark dial texture.
     emask = dist < OLD_SUBDIAL_R
     filled = arr.copy()
     ann = (dist > 120) & (dist < 170) & (lum < 40)
@@ -251,13 +238,6 @@ def move_subdial(view_base):
     rng = np.random.default_rng(0x52494E47)
     noise = rng.normal(0.0, std, size=(int(emask.sum()), 1))
     filled[emask] = np.clip(mean[None, :] + noise, 0, 255)
-
-    # Paste the scaled ring at the new spot.
-    nx = int(NEW_SUBDIAL[0]) - 60
-    ny = int(NEW_SUBDIAL[1]) - 60
-    a = (sp_arr[:, :, 3:4] / 255.0)
-    region = filled[ny:ny + 120, nx:nx + 120]
-    filled[ny:ny + 120, nx:nx + 120] = region * (1 - a) + sp_arr[:, :, :3] * a
     return Image.fromarray(np.uint8(np.clip(filled + 0.5, 0, 255)))
 
 def write_drawables_xml(width, include_launcher):

@@ -36,12 +36,12 @@ const MIP_GESTURE_MS = 8000;
 // Text centres measured from the reference ink, in the 1024 design space.
 const DATE_X = 750.71;
 const DATE_Y = 514.23;
-// Sub-dial moved to the clearest patch of the dial (just right of 6, between
-// the 6 and 5 numerals).  It sits outside the hour-hand reach, so only the
-// minute hand can ever pass over it.
-const SUBDIAL_X = 610.0;
-const SUBDIAL_LABEL_Y = 837.0;
-const SUBDIAL_VALUE_Y = 873.0;
+// The old sub-dial ring is gone.  The lowest complication is drawn in the
+// same style as the sunrise readout at the top, as two centred rows (name
+// above value) around the old sub-dial's centre.
+const SUBDIAL_X = 512.0;
+const SUBDIAL_LABEL_Y = 681.99;
+const SUBDIAL_VALUE_Y = 741.11;
 const SUN_X = 518.69;
 const SUN_Y = 374.24;
 
@@ -58,7 +58,7 @@ const FIT_SUN = 3;
 
 // Tap/highlight bounds of the three configurable fields, in design pixels.
 const SLOT_DATE_RECT = [641, 470, 223, 89];
-const SLOT_SUBDIAL_RECT = [510, 765, 200, 180];
+const SLOT_SUBDIAL_RECT = [376, 597, 272, 236];
 const SLOT_SUN_RECT = [367, 276, 303, 128];
 
 class AnalogueTacticalApp extends Application.AppBase {
@@ -204,8 +204,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _secondHand;
     private var _fDate;
     private var _fSun;
-    private var _fSubLabel;
-    private var _fSubValue;
 
     // Selected complication ids for the date window, sub-dial and sun row.
     // The native editor supplies the defaults for each slot.
@@ -256,10 +254,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
         _fDate = vectorFont(dateSize);
         _fSun = vectorFont(sunSize);
-        // The relocated sub-dial is smaller than the original ring, so its
-        // two text lines use scaled-down fonts that stay inside the circle.
-        _fSubLabel = vectorFont(Math.round(_w * 0.031));
-        _fSubValue = vectorFont(Math.round(_w * 0.039));
 
         try {
             _batteryId = new Complications.Id(Complications.COMPLICATION_TYPE_BATTERY);
@@ -629,20 +623,20 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var label = complicationLabel(comp);
         var value = complicationValue(_slotSubId, comp);
 
-        // The old printed UTC label / battery row and the old ring are erased
-        // in build_art.py, so the relocated sub-dial needs no clearing.
+        // Same style as the sunrise readout, as two centred rows: the
+        // complication name on the first row and its value below it.
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
-            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSubLabel, 112.0 * _k);
+            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSun, 368.1 * _k);
             dc.drawText(Math.round(SUBDIAL_X * _k),
                         Math.round(SUBDIAL_LABEL_Y * _k),
-                        _fSubLabel, l,
+                        _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
-        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fSubValue, 118.0 * _k);
+        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fSun, 368.1 * _k);
         dc.drawText(Math.round(SUBDIAL_X * _k),
                     Math.round(SUBDIAL_VALUE_Y * _k),
-                    _fSubValue, v,
+                    _fSun, v,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
