@@ -168,6 +168,30 @@ def dim_ring(face, mask):
     return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
 
 
+def dilate_mask(mask, size=5):
+    im = Image.fromarray((mask * 255).astype("uint8"))
+    return np.asarray(im.filter(ImageFilter.MaxFilter(size))) > 0
+
+
+def erase_ring(face, mask):
+    """Remove the ring numerals and fill with the surrounding dial texture."""
+    arr = np.asarray(face.convert("RGB")).astype(np.float32)
+    work = arr.copy()
+    work[mask] = arr[~mask].mean(axis=0)
+    for _ in range(40):
+        avg = np.zeros_like(work)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            avg += np.roll(work, (dy, dx), axis=(0, 1))
+        avg *= 0.25
+        work[mask] = avg[mask]
+    # Restore a little of the original dial grain in the filled pixels.
+    resid = arr[~mask] - np.roll(arr, 1, axis=0)[~mask]
+    noise = np.random.default_rng(0x52494E47).normal(
+        0.0, float(np.std(resid)) * 0.35, size=work[mask].shape)
+    work[mask] = np.clip(work[mask] + noise, 0, 255)
+    return Image.fromarray(np.uint8(np.clip(work + 0.5, 0, 255)))
+
+
 def mip_ring_mid(face, mask):
     """Map the ring to the mid-grey of the MIP monochrome ramp."""
     arr = np.asarray(face.convert("RGB")).astype(np.float32)
@@ -186,6 +210,7 @@ def write_drawables_xml(width, include_launcher):
     # keeps these as true-colour bitmaps.
     entries += [
         '    <bitmap id="FaceBase" filename="face_base.png" packingFormat="png" />',
+        '    <bitmap id="FaceBaseRingOff" filename="face_base_ring_off.png" packingFormat="png" />',
         '    <bitmap id="HourHand" filename="hour_hand.png" packingFormat="png" dithering="none" />',
         '    <bitmap id="MinuteHand" filename="minute_hand.png" packingFormat="png" dithering="none" />',
         '    <bitmap id="SecondHand" filename="second_hand.png" packingFormat="png" dithering="none" />',
@@ -227,11 +252,13 @@ def main():
         if width <= 280:
             face = mip_monochrome(face)
         rmask = resize_mask(ring, width)
+        dmask = dilate_mask(rmask)
         if width <= 280:
-            face = mip_ring_mid(face, rmask)
+            dimmed = mip_ring_mid(face, rmask)
         else:
-            face = dim_ring(face, rmask)
-        face.save(target / "face_base.png", optimize=True)
+            dimmed = dim_ring(face, rmask)
+        dimmed.save(target / "face_base.png", optimize=True)
+        erase_ring(face, dmask).save(target / "face_base_ring_off.png", optimize=True)
         print("built %dpx face background" % width)
         build_hands(width)
         write_drawables_xml(width, width == D.DEFAULT_WIDTH)

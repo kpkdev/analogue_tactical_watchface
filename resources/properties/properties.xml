@@ -1,9 +1,12 @@
 <?xml version="1.0"?>
 <resources xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
-    <!-- The design is locked to the supplied reference artwork.  The only
-         visual preference is the second-hand mode: On, Off or On gesture. -->
+    <!-- The design is locked to the supplied reference artwork.  The visual
+         preferences are the second-hand mode and whether the inner 24-hour
+         ring is dimmed or removed. -->
     <properties>
         <property id="sec" type="number">1</property>
+        <!-- 0 = Dim (default), 1 = Off -->
+        <property id="ring" type="number">0</property>
     </properties>
 
     <settings>
@@ -12,6 +15,12 @@
                 <listEntry value="1">@Strings.SecondHandOn</listEntry>
                 <listEntry value="0">@Strings.SecondHandOff</listEntry>
                 <listEntry value="2">@Strings.SecondHandOnGesture</listEntry>
+            </settingConfig>
+        </setting>
+        <setting propertyKey="@Properties.ring" title="@Strings.RingTitle">
+            <settingConfig type="list">
+                <listEntry value="0">@Strings.RingDim</listEntry>
+                <listEntry value="1">@Strings.RingOff</listEntry>
             </settingConfig>
         </setting>
     </settings>

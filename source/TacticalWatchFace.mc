@@ -186,6 +186,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _lastMinute = -1;
     private var _sleep = false;
     private var _secMode = SEC_MODE_ON;
+    private var _ringMode = RING_DIM;
     private var _partialUpdatesAllowed = true;
     private var _lastSecond = -1;
     private var _gestureUntil = 0;
@@ -233,7 +234,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _cy = _h / 2;
         _k = _w / 1024.0;
 
-        _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+        loadBackground();
         _hourHand = WatchUi.loadResource(Rez.Drawables.HourHand);
         _minuteHand = WatchUi.loadResource(Rez.Drawables.MinuteHand);
         _secondHand = WatchUi.loadResource(Rez.Drawables.SecondHand);
@@ -265,6 +266,20 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     // ------------------------------------------------------------ cache
+
+    // Load only the background variant selected by the 24-hour ring setting.
+    function loadBackground() as Void {
+        try {
+            if (_ringMode == RING_OFF) {
+                _bg = WatchUi.loadResource(Rez.Drawables.FaceBaseRingOff);
+            } else {
+                _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+            }
+        } catch (ex instanceof Lang.Exception) {
+            _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+        }
+        _cacheDirty = true;
+    }
 
     function buildCache() as Void {
         _cache = null;
@@ -473,6 +488,14 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             }
         }
         _secMode = mode;
+        var ring = ringMode();
+        if (ring != _ringMode) {
+            _ringMode = ring;
+            _cacheDirty = true;
+            if (_bg != null) {
+                loadBackground();
+            }
+        }
         WatchUi.requestUpdate();
     }
 
