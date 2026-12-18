@@ -174,23 +174,24 @@ def dilate_mask(mask, size=5):
 
 
 def erase_ring(face, mask):
-    """Remove the ring numerals and fill with the surrounding dial texture."""
+    """Remove the ring numerals and fill with the same-radius dial texture."""
     arr = np.asarray(face.convert("RGB")).astype(np.float32)
-    work = arr.copy()
-    work[mask] = arr[~mask].mean(axis=0)
-    for _ in range(40):
-        avg = np.zeros_like(work)
-        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            avg += np.roll(work, (dy, dx), axis=(0, 1))
-        avg *= 0.25
-        work[mask] = avg[mask]
-    # Restore a little of the original dial grain in the filled pixels.
-    resid = arr[~mask] - np.roll(arr, 1, axis=0)[~mask]
-    noise = np.random.default_rng(0x52494E47).normal(
-        0.0, float(np.std(resid)) * 0.35, size=work[mask].shape)
-    work[mask] = np.clip(work[mask] + noise, 0, 255)
-    return Image.fromarray(np.uint8(np.clip(work + 0.5, 0, 255)))
-
+    yy, xx = np.indices(arr.shape[:2])
+    rad = np.sqrt((xx - 511.5) ** 2 + (yy - 511.5) ** 2)
+    rb = np.round(rad).astype(np.int32)
+    out = arr.copy()
+    rng = np.random.default_rng(0x52494E47)
+    for r in np.unique(rb[mask]):
+        sel = mask & (rb == r)
+        src = (~mask) & (np.abs(rb - r) <= 2)
+        vals = arr[src]
+        dark = vals[vals.max(axis=1) < 40]
+        if len(dark) > 20:
+            mean = dark.mean(axis=0)
+            std = float(dark.std())
+            noise = rng.normal(0.0, std, size=(int(sel.sum()), 1))
+            out[sel] = np.clip(mean[None, :] + noise, 0, 255)
+    return Image.fromarray(np.uint8(np.clip(out + 0.5, 0, 255)))
 
 def mip_ring_mid(face, mask):
     """Map the ring to the mid-grey of the MIP monochrome ramp."""
