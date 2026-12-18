@@ -45,6 +45,18 @@ artwork:
 - **Configurable complications** — the date window, sub-dial and sun row
   are three native watch-face editor complication slots. Their defaults are
   the original date, Battery and next-sun-event readout.
+- **Relocated battery sub-dial** — the sub-dial is no longer at 6 o'clock,
+  where the hour and minute hands covered it twice a day. It now sits at
+  design (610, 855), the clearest patch on the dial: outside the hour-hand
+  reach, so only the minute hand can briefly cross it. Its ring is scaled to
+  fit the patch and its text uses dedicated smaller fonts. The old sub-dial
+  artwork is erased in `tools/build_art.py`; the slot rectangle and edit-mode
+  hit areas follow.
+- **24-hour ring: Dim / Off** — the inner 24-hour ring is dimmed by default
+  (55 % luminance on AMOLED, mid-grey on the MIP monochrome ramp) and can be
+  turned off entirely. `build_art.py` generates a background for each option;
+  only the selected one is loaded. The setting is available in the phone
+  settings and the on-watch tap menu.
 
 The supplied reference and source layers are kept in [`art_source/`](art_source)
 and are not packaged; only the generated, screen-sized resources are compiled
@@ -138,9 +150,9 @@ RobotoCondensedBold system vector font.
 
 The earlier procedural drawing code, extra themes and unrelated design options
 were removed: the face is locked to the supplied design. Tapping the face opens
-a small on-watch menu with one setting, **Second hand**, with the choices
-**On**, **Off** and **On gesture** (also exposed through the Connect IQ phone
-settings).
+a small on-watch menu with **Second hand** (On / Off / On gesture) and
+**24-hour ring** (Dim / Off); both are also exposed through the Connect IQ
+phone settings.
 
 ## Second-hand modes
 
@@ -187,8 +199,26 @@ still opens the small second-hand settings menu.
 On AMOLED devices the face dims substantially when the watch enters always-on
 sleep and stops the second hand. On MIP devices the normal full face is kept
 (no extra dim overlay). With the second hand set to **On**, the Solar MIP
-models use tightly clipped partial updates only around the old/new second-hand
-positions to keep it ticking in low power.
+models set a clip around the old/new second-hand positions, blit the cached
+layer and draw only the second hand.
+
+## Performance
+
+`onLayout()` builds a full-screen `BufferedBitmap` cache of the artwork, the
+three live text fields and the hour/minute hands. It is rebuilt only when the
+minute changes, a complication callback fires, a setting changes or the face
+enters/leaves sleep. `onUpdate()` blits the cache and draws only the second
+hand; the low-power `onPartialUpdate()` does the same inside the second-hand
+clip. The 1 Hz `Timer` was removed (the system already calls onUpdate once a
+second in high power and once a minute in low power), settings are read once
+via `AppBase.onStart` / `onSettingsChanged` (never from onUpdate), and
+`fitText()` caches its fitted string per slot/value.
+
+Simulator Watch Face Diagnostics on the fēnix 8 Solar 47 mm (low power,
+second hand On): total time 52612 → 19313, execution 15638 → 7767, graphics
+3486 → 106, display 33488 → 11440. See `docs/verification/README.md` for the
+before/after screenshots, the AMOLED sleep capture and the 06:30 / 12:30
+design captures.
 
 ## Font licence
 
