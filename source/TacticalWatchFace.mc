@@ -29,6 +29,10 @@ const MIP_FACE_BG = 0x0D0D0C;
 const HOUR_BASE_ANGLE = 350.0;
 const MINUTE_BASE_ANGLE = 126.0;
 const SECOND_BASE_ANGLE = 270.0;
+// MIP Connect IQ cannot read the physical backlight state. High power lasts
+// about 10 seconds after a gesture and can outlast the display timeout, so
+// cap gesture-mode visibility at the typical 8-second backlight timeout.
+const MIP_GESTURE_MS = 8000;
 
 // Text centres measured from the reference ink, in the 1024 design space.
 const DATE_X = 750.71;
@@ -161,6 +165,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _secMode = SEC_MODE_ON;
     private var _partialUpdatesAllowed = true;
     private var _lastSecond = -1;
+    private var _gestureUntil = 0;
 
     private var _w = 454;
     private var _h = 454;
@@ -356,6 +361,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     function onShow() as Void {
         if (!_sleep) {
             _timer.start(method(:onTimer), 1000, true);
+            startGestureWindow();
         }
         WatchUi.requestUpdate();
     }
@@ -372,6 +378,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function onExitSleep() as Void {
         _sleep = false;
+        startGestureWindow();
         _timer.start(method(:onTimer), 1000, true);
         WatchUi.requestUpdate();
     }
@@ -394,7 +401,17 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function readSettings() as Void {
-        _secMode = secondHandMode();
+        var mode = secondHandMode();
+        if (mode != _secMode and mode == SEC_MODE_GESTURE and !_sleep) {
+            startGestureWindow();
+        }
+        _secMode = mode;
+    }
+
+    function startGestureWindow() as Void {
+        if (_w <= 280) {
+            _gestureUntil = System.getTimer() + MIP_GESTURE_MS;
+        }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -669,7 +686,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             return false;
         }
         if (_secMode == SEC_MODE_GESTURE) {
-            return !_sleep;
+            return !_sleep and (_w > 280 or System.getTimer() < _gestureUntil);
         }
         // On: normal while awake; during low power only supported MIP devices
         // can keep partial updates running.

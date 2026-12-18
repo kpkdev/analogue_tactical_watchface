@@ -150,6 +150,11 @@ settings).
 - **Off** — never draw the second hand.
 - **On gesture** — draw the second hand only while the watch is in its
   high-power post-gesture/active period; it disappears on `onEnterSleep()`.
+  On the Solar MIP builds the post-gesture window is also capped at 8 seconds
+  (`MIP_GESTURE_MS`), the usual display timeout: Connect IQ does not expose
+  the live MIP backlight state, and the high-power period can outlast the
+  backlight. If the display timeout is shorter, `onEnterSleep()` still hides
+  it immediately.
 
 The on-watch option opens a three-item submenu. The Connect IQ phone
 settings expose the same choice as a list. Existing installs that stored
