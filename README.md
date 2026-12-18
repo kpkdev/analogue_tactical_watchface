@@ -197,9 +197,11 @@ still opens the small second-hand settings menu.
 
 ## Low-power mode
 
-On AMOLED devices the face dims substantially when the watch enters always-on
-sleep and stops the second hand. On MIP devices the normal full face is kept
-(no extra dim overlay). With the second hand set to **On**, the Solar MIP
+On AMOLED devices (where the screen requires burn-in protection), the
+always-on layout is a separate screen: black background, only the 12/3/6/9
+markers and thin hour/minute lines in a dim ink, no artwork or second hand.
+The whole layout is nudged a few pixels on a 7x7 grid every minute. On MIP
+devices the normal full face is kept. With the second hand set to **On**, the Solar MIP
 models set a clip around the old/new second-hand positions, blit the cached
 layer and draw only the second hand.
 
