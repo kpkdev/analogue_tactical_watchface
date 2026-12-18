@@ -114,8 +114,22 @@ the bundled Roboto Condensed Regular TTF to match Garmin's system vector font.
 
 The earlier procedural drawing code, extra themes and unrelated design options
 were removed: the face is locked to the supplied design. Tapping the face opens
-a small on-watch menu with one setting, **Second hand** (also exposed through
-the Connect IQ phone settings).
+a small on-watch menu with one setting, **Second hand**, with the choices
+**On**, **Off** and **On gesture** (also exposed through the Connect IQ phone
+settings).
+
+## Second-hand modes
+
+- **On** — show the second hand normally. On the fēnix 8 Solar MIP models,
+  low-power partial updates keep it ticking every second; on the AMOLED
+  models it is shown in high-power mode.
+- **Off** — never draw the second hand.
+- **On gesture** — draw the second hand only while the watch is in its
+  high-power post-gesture/active period; it disappears on `onEnterSleep()`.
+
+The on-watch option opens a three-item submenu. The Connect IQ phone
+settings expose the same choice as a list. Existing installs that stored
+the old boolean convenience setting are read as `true` = On and `false` = Off.
 
 ## Configurable complications
 
@@ -143,7 +157,9 @@ still opens the small second-hand settings menu.
 
 On AMOLED devices the face dims substantially when the watch enters always-on
 sleep and stops the second hand. On MIP devices the normal full face is kept
-(no extra dim overlay).
+(no extra dim overlay). With the second hand set to **On**, the Solar MIP
+models use tightly clipped partial updates only around the old/new second-hand
+positions to keep it ticking in low power.
 
 ## Font licence
 

@@ -3,4 +3,7 @@
     <string id="appName">Analogue Tactical</string>
     <string id="SettingsTitle">Analogue Tactical</string>
     <string id="SecondHandTitle">Second hand</string>
+    <string id="SecondHandOn">On</string>
+    <string id="SecondHandOff">Off</string>
+    <string id="SecondHandOnGesture">On gesture</string>
 </strings>

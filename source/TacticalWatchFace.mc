@@ -88,10 +88,16 @@ class FaceTapDelegate extends WatchUi.WatchFaceDelegate {
         _editMode = editMode;
     }
 
+    function onPowerBudgetExceeded(powerInfo as WatchUi.WatchFacePowerInfo) as Void {
+        if (_view != null) {
+            _view.markPartialUpdatesExceeded();
+        }
+    }
+
     function onTap(clickEvent as ClickEvent) as Lang.Boolean {
         if (_editMode) {
-            var coords = clickEvent.getCoordinates();
-            var slot = _view.getSlotAt(coords[0], coords[1]);
+            var tap = clickEvent.getCoordinates();
+            var slot = _view.getSlotAt(tap[0], tap[1]);
             if (slot != null) {
                 setSelectedComplication(slot);
                 return true;
@@ -148,7 +154,9 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _timer;
     private var _lastMinute = -1;
     private var _sleep = false;
-    private var _secOn = true;
+    private var _secMode = SEC_MODE_ON;
+    private var _partialUpdatesAllowed = true;
+    private var _lastSecond = -1;
 
     private var _w = 454;
     private var _h = 454;
@@ -375,14 +383,14 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             return;
         }
         var ct = System.getClockTime();
-        if (_secOn or ct.min != _lastMinute) {
+        if (_secMode != SEC_MODE_OFF or ct.min != _lastMinute) {
             _lastMinute = ct.min;
             WatchUi.requestUpdate();
         }
     }
 
     function readSettings() as Void {
-        _secOn = propBool("sec", true);
+        _secMode = secondHandMode();
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -391,7 +399,13 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
+        drawFace(dc, ct);
 
+        _lastMinute = ct.min;
+        _lastSecond = ct.sec;
+    }
+
+    function drawFace(dc as Dc, ct) as Void {
         if (_bg != null) {
             dc.drawBitmap(0, 0, _bg);
         }
@@ -407,8 +421,26 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             dc.setColor(0x99000000, 0x99000000);
             dc.fillRectangle(0, 0, _w, _h);
         }
+    }
 
-        _lastMinute = ct.min;
+    // In low-power mode Solar MIP displays call this every second.  Redraw
+    // only the area covered by the previous and current second-hand positions
+    // so "On" can keep the second hand ticking without a full-screen update.
+    function onPartialUpdate(dc as Dc) as Void {
+        if (!_sleep or _secMode != SEC_MODE_ON or !_partialUpdatesAllowed or _w > 280) {
+            return;
+        }
+        var ct = System.getClockTime();
+        var box = secondHandClip(ct.sec, _lastSecond);
+        dc.setClip(box[0], box[1], box[2], box[3]);
+        drawFace(dc, ct);
+        dc.clearClip();
+        _lastSecond = ct.sec;
+    }
+
+    function markPartialUpdatesExceeded() as Void {
+        _partialUpdatesAllowed = false;
+        WatchUi.requestUpdate();
     }
 
     // ---------------------------------------------------------------- text
@@ -601,7 +633,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
                          _minuteHand.getWidth() / 2.0, _minuteHand.getHeight() / 2.0,
                          minuteDeg - MINUTE_BASE_ANGLE);
 
-        if (_secOn and !_sleep) {
+        if (secondHandVisible()) {
             drawRotatedHand(dc, _secondHand,
                              _secondHand.getWidth() / 2.0, _secondHand.getHeight() / 2.0,
                              ct.sec * 6.0 - SECOND_BASE_ANGLE);
@@ -618,6 +650,63 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             :transform => xform,
             :filterMode => Graphics.FILTER_MODE_BILINEAR
         });
+    }
+
+    function secondHandVisible() as Lang.Boolean {
+        if (_secMode == SEC_MODE_OFF) {
+            return false;
+        }
+        if (_secMode == SEC_MODE_GESTURE) {
+            return !_sleep;
+        }
+        // On: normal while awake; during low power only supported MIP devices
+        // can keep partial updates running.
+        return !_sleep or (_partialUpdatesAllowed and _w <= 280);
+    }
+
+    // Tight screen-space clip covering the previous and next second-hand
+    // position.  Fractions were measured from the actual second-hand alpha.
+    function secondHandClip(sec as Number, previousSec as Number) as Array {
+        var side = _secondHand.getWidth();
+        var left = -0.49 * side;
+        var right = 0.14 * side;
+        var top = -0.04 * side;
+        var bottom = 0.03 * side;
+        var minX = _w + 0.0;
+        var minY = _h + 0.0;
+        var maxX = 0.0;
+        var maxY = 0.0;
+        var secs = [sec];
+        if (previousSec >= 0) {
+            secs.add(previousSec);
+        }
+        for (var k = 0; k < secs.size(); k++) {
+            var a = (secs[k] * 6.0 - SECOND_BASE_ANGLE) * Math.PI / 180.0;
+            var cs = Math.cos(a);
+            var sn = Math.sin(a);
+            var xs = [left, right, right, left];
+            var ys = [top, top, bottom, bottom];
+            for (var i = 0; i < 4; i++) {
+                var x = _cx + xs[i] * cs - ys[i] * sn;
+                var y = _cy + xs[i] * sn + ys[i] * cs;
+                if (x < minX) { minX = x; }
+                if (x > maxX) { maxX = x; }
+                if (y < minY) { minY = y; }
+                if (y > maxY) { maxY = y; }
+            }
+        }
+        var x0 = Math.floor(minX).toNumber() - 2;
+        var y0 = Math.floor(minY).toNumber() - 2;
+        var x1 = Math.ceil(maxX).toNumber() + 2;
+        var y1 = Math.ceil(maxY).toNumber() + 2;
+        if (x0 < 0) { x0 = 0; }
+        if (y0 < 0) { y0 = 0; }
+        if (x1 > _w) { x1 = _w; }
+        if (y1 > _h) { y1 = _h; }
+        if (x1 <= x0 or y1 <= y0) {
+            return [0, 0, 1, 1];
+        }
+        return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
     }
 
     // ------------------------------------------------------------- helpers
