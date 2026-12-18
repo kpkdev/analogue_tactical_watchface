@@ -1,14 +1,14 @@
 """Shared layout and artwork measurements for the Analogue Tactical face.
 
 All coordinates are in the 1024x1024 design space of the supplied reference
-artwork.  The watch builds use the same design at four native screen sizes.
+artwork.  The watch builds use the same design at five native screen sizes.
 """
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DESIGN = 1024.0
-SCREEN_WIDTHS = (454, 416, 260, 280)
+SCREEN_WIDTHS = (454, 416, 260, 280, 466)
 DEFAULT_WIDTH = 454
 
 
@@ -77,6 +77,12 @@ FONT_METRICS = {
         "utc": 34,
         "sun": 26,
         "battery": 26,
+    },
+    466: {
+        "date": 33,
+        "utc": 35,
+        "sun": 27,
+        "battery": 27,
     },
     416: {
         "date": 29,
