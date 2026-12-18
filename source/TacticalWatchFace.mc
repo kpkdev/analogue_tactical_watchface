@@ -251,7 +251,10 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         // Garmin's Roboto Condensed system vector font, sized per screen.
         var dateSize = 32;
         var sunSize = 26;
-        if (_w == 416) {
+        if (_w == 466) {
+            dateSize = 33;
+            sunSize = 27;
+        } else if (_w == 416) {
             dateSize = 29;
             sunSize = 24;
         } else if (_w == 260) {
@@ -338,9 +341,14 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function loadWatchFaceConfig() as Void {
         var settings = null;
-        try {
-            settings = WatchFaceConfig.getSettings(null);
-        } catch (ex instanceof Lang.Exception) {
+        // The on-device editor exists on fenix 8 and newer only.  On older
+        // watches the symbol is missing, which try/catch cannot intercept,
+        // so check for it and fall back to the default slots.
+        if (Toybox.Application has :WatchFaceConfig) {
+            try {
+                settings = WatchFaceConfig.getSettings(null);
+            } catch (ex instanceof Lang.Exception) {
+            }
         }
         if (settings != null) {
             applyWatchFaceConfig(settings);

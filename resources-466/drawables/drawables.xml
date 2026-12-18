@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<drawables xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <bitmap id="FaceBase" filename="face_base.png" packingFormat="png" />
+    <bitmap id="FaceBaseRingOff" filename="face_base_ring_off.png" packingFormat="png" />
+    <bitmap id="HourHand" filename="hour_hand.png" packingFormat="png" dithering="none" />
+    <bitmap id="MinuteHand" filename="minute_hand.png" packingFormat="png" dithering="none" />
+    <bitmap id="SecondHand" filename="second_hand.png" packingFormat="png" dithering="none" />
+</drawables>

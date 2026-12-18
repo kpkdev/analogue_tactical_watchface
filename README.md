@@ -88,29 +88,44 @@ mockup shown at `11:20:43` so the second hand is clear of the 9 marker.
 | fēnix 8 Pro 47 mm (`fenix8pro47mm`) | 454×454 AMOLED | `resources/` |
 | fēnix 8 Solar 47 mm (`fenix8solar47mm`) | 260×260 MIP | `resources-260/` |
 | fēnix 8 Solar 51 mm (`fenix8solar51mm`) | 280×280 MIP | `resources-280/` |
+| fēnix 9 43 mm (`fenix943mm`) | 416×416 AMOLED | `resources-416/` |
+| fēnix 9 47/51 mm (`fenix947mm`) | 454×454 AMOLED | `resources/` |
+| fēnix 9 Pro 43 mm (`fenix9pro43mm`) | 416×416 AMOLED | `resources-416/` |
+| fēnix 9 Pro 47 mm (`fenix9pro47mm`) | 454×454 AMOLED | `resources/` |
+| fēnix 9 Pro 51 mm (`fenix9pro51mm`) | 466×466 AMOLED | `resources-466/` |
+| fēnix 9 Pro Solar 47 mm (`fenix9prosolar47mm`) | 260×260 MIP | `resources-260/` |
+| fēnix 9 Pro Solar 51 mm (`fenix9prosolar51mm`) | 280×280 MIP | `resources-280/` |
+| Enduro 3 (`enduro3`) | 280×280 MIP | `resources-280/` |
 
 `monkey.jungle` selects the native-resolution artwork/font folder per device.
+All of these have the on-device watch face editor. On a watch without it
+(fēnix 7 class), `loadWatchFaceConfig()` skips the editor and keeps the
+default slots; those devices are not in the manifest yet.
 
 ## Build
 
 The build script finds the newest Connect IQ SDK installed by the SDK
 Manager on macOS, Linux or Windows (Git Bash).
 Override it with `CONNECTIQ_SDK=/path/to/sdk` and the signing key with
-`CONNECTIQ_DEVELOPER_KEY=/path/to/key.der` if needed.
+`CONNECTIQ_DEVELOPER_KEY=/path/to/key.der` (default `../developer_key.der`)
+if needed.
 
 ```sh
 ./build.sh
 ```
 
-Outputs (one signed `.prg` per device):
+Outputs one signed `build/analogue-tactical-<device>.prg` per device in the
+table above.
 
-```text
-build/analogue-tactical-fenix843mm.prg
-build/analogue-tactical-fenix847mm.prg
-build/analogue-tactical-fenix8pro47mm.prg
-build/analogue-tactical-fenix8solar47mm.prg
-build/analogue-tactical-fenix8solar51mm.prg
+Package the store upload (one release `.iq` with every manifest product,
+named after `version` in `manifest.xml`):
+
+```sh
+./build.sh --iq
 ```
+
+Keep the same developer key for every release: an app signed with another key
+cannot be published as an update.
 
 Run the 47 mm variant in the simulator with the SDK's `monkeydo`:
 
