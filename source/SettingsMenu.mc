@@ -118,6 +118,7 @@ class SecondHandModeDelegate extends WatchUi.Menu2InputDelegate {
             } catch (ex instanceof Lang.Exception) {
             }
         }
+        getApp().onSettingsChanged();
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         if (_parent != null) {
             _parent.refreshSecondHandItem();

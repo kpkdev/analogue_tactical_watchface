@@ -57,9 +57,11 @@ const SLOT_SUN_RECT = [367, 276, 303, 128];
 class AnalogueTacticalApp extends Application.AppBase {
 
     private var _editMode = false;
+    private var _view = null;
 
     function initialize() {
         AppBase.initialize();
+        _view = new TacticalWatchFace();
     }
 
     function onStart(state as Dictionary?) as Void {
@@ -70,17 +72,34 @@ class AnalogueTacticalApp extends Application.AppBase {
                 _editMode = launched as Lang.Boolean;
             }
         }
+        if (_view != null) {
+            _view.onSettingsChanged();
+        }
+    }
+
+    // Phone-side settings changed: forward to the face (reads the property
+    // once and marks its cache dirty).
+    function onSettingsChanged() as Void {
+        if (_view != null) {
+            _view.onSettingsChanged();
+        }
     }
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        var view = new TacticalWatchFace();
-        return [view, new FaceTapDelegate(view, _editMode)];
+        if (_view == null) {
+            _view = new TacticalWatchFace();
+        }
+        return [_view, new FaceTapDelegate(_view, _editMode)];
     }
 
     function getSettingsView() as [Views] or [Views, InputDelegates] or Null {
         return [SettingsMenu.topMenu(), new SettingsTopDelegate()];
     }
 
+}
+
+function getApp() as AnalogueTacticalApp {
+    return Application.getApp() as AnalogueTacticalApp;
 }
 
 // Tap anywhere on the face opens the small on-watch settings menu.
@@ -326,6 +345,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _slotSubId = subId;
         _slotSunId = sunId;
         subscribeActiveComplications();
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
@@ -429,15 +449,18 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         WatchUi.requestUpdate();
     }
 
-    function readSettings() as Void {
+    // Called at start, on phone settings changes and after the on-watch
+    // settings menu: read the second-hand mode once (never from onUpdate).
+    function onSettingsChanged() as Void {
         var mode = secondHandMode();
         if (mode != _secMode) {
             _cacheDirty = true;
-        }
-        if (mode != _secMode and mode == SEC_MODE_GESTURE and !_sleep) {
-            startGestureWindow();
+            if (mode == SEC_MODE_GESTURE and !_sleep) {
+                startGestureWindow();
+            }
         }
         _secMode = mode;
+        WatchUi.requestUpdate();
     }
 
     function startGestureWindow() as Void {
@@ -447,7 +470,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function onUpdate(dc as Dc) as Void {
-        readSettings();
         var ct = System.getClockTime();
         if (ct.min != _lastMinute) {
             _cacheDirty = true;
