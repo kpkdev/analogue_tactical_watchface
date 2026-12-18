@@ -269,8 +269,8 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _cacheMinute = -1;
     }
 
-    // Static layer of drawFace(): the artwork and the three text fields.
-    // Hands are drawn separately unless they are baked in as well.
+    // Static layer of drawFace(): the artwork, the three text fields and the
+    // hour + minute hands, which only change once a minute.
     function drawCacheContent(dc as Dc, ct) as Void {
         if (_bg != null) {
             dc.drawBitmap(0, 0, _bg);
@@ -278,6 +278,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         drawDateSlot(dc);
         drawSubdialSlot(dc);
         drawSunSlot(dc);
+        drawSlowHands(dc, ct);
     }
 
     function rebuildCache(ct) as Void {
@@ -294,6 +295,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         drawCacheContent(dc, ct);
+        drawSleepDim(dc);
     }
 
     // ------------------------------------------------- watch-face editor
@@ -486,8 +488,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
                 rebuildCache(ct);
             }
             dc.drawBitmap(0, 0, _cache);
-            drawHands(dc, ct);
-            drawSleepDim(dc);
+            drawSecondHand(dc, ct);
         }
 
         _lastMinute = ct.min;
@@ -722,9 +723,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     // --------------------------------------------------------------- hands
 
-    function drawHands(dc as Dc, ct) as Void {
-        var hourDeg = ((ct.hour % 12) + ct.min / 60.0 + ct.sec / 3600.0) * 30.0;
-        var minuteDeg = (ct.min + ct.sec / 60.0) * 6.0;
+    // Hour and minute hands are baked into the cached layer and therefore
+    // rotated at minute resolution only.
+    function drawSlowHands(dc as Dc, ct) as Void {
+        var hourDeg = ((ct.hour % 12) + ct.min / 60.0) * 30.0;
+        var minuteDeg = ct.min * 6.0;
 
         drawRotatedHand(dc, _hourHand,
                          _hourHand.getWidth() / 2.0, _hourHand.getHeight() / 2.0,
@@ -732,12 +735,19 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         drawRotatedHand(dc, _minuteHand,
                          _minuteHand.getWidth() / 2.0, _minuteHand.getHeight() / 2.0,
                          minuteDeg - MINUTE_BASE_ANGLE);
+    }
 
+    function drawSecondHand(dc as Dc, ct) as Void {
         if (secondHandVisible()) {
             drawRotatedHand(dc, _secondHand,
                              _secondHand.getWidth() / 2.0, _secondHand.getHeight() / 2.0,
                              ct.sec * 6.0 - SECOND_BASE_ANGLE);
         }
+    }
+
+    function drawHands(dc as Dc, ct) as Void {
+        drawSlowHands(dc, ct);
+        drawSecondHand(dc, ct);
     }
 
     // Rotate a hand bitmap about its pivot (measured inside the crop) and
