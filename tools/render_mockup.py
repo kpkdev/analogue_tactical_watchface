@@ -143,9 +143,9 @@ def main():
                         int(round((x + w) * scale)), int(round((y + h) * scale))),
                        fill=D.BATTERY_BG)
     paste_text_at(img, "BAT", D.FONT_METRICS[size]["sun"],
-                  (512.0 * scale, 651.99 * scale))
+                  (512.0 * scale, 681.99 * scale))
     paste_text_at(img, "%d%%" % level, D.FONT_METRICS[size]["date"],
-                  (512.0 * scale, 711.11 * scale))
+                  (512.0 * scale, 741.11 * scale))
     paste_text(img, "sun", args.sun, size)
 
     img = img.convert("RGBA")

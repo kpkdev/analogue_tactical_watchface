@@ -29,8 +29,11 @@ const SECOND_BASE_ANGLE = 270.0;
 // Text centres measured from the reference ink, in the 1024 design space.
 const DATE_X = 750.71;
 const DATE_Y = 514.23;
-const UTC_X = 512.0;
-const UTC_Y = 711.11;
+// The label/value pair is shifted down so its ink block is centred on the
+// visual centre of the circular sub-dial (y ~= 714 in the 1024 design space).
+const SUBDIAL_X = 512.0;
+const SUBDIAL_LABEL_Y = 681.99;
+const SUBDIAL_VALUE_Y = 741.11;
 const SUN_X = 518.69;
 const SUN_Y = 374.24;
 
@@ -464,14 +467,14 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
             var l = fitText(dc, label, _fSun, 200.78 * _k);
-            dc.drawText(Math.round(UTC_X * _k),
-                        Math.round(651.99 * _k),
+            dc.drawText(Math.round(SUBDIAL_X * _k),
+                        Math.round(SUBDIAL_LABEL_Y * _k),
                         _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         var v = fitText(dc, value, _fDate, 211.94 * _k);
-        dc.drawText(Math.round(UTC_X * _k),
-                    Math.round(UTC_Y * _k),
+        dc.drawText(Math.round(SUBDIAL_X * _k),
+                    Math.round(SUBDIAL_VALUE_Y * _k),
                     _fDate, v,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
