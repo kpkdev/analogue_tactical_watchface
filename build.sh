@@ -1,13 +1,19 @@
 #!/bin/sh
-# Build all supported fenix 8 variants with the Connect IQ SDK installed here.
+# Build all supported fenix 8 variants with the Connect IQ SDK.
+# Override the SDK with CONNECTIQ_SDK=/path/to/sdk and the signing key with
+# CONNECTIQ_DEVELOPER_KEY=/path/to/key.der.
 set -eu
 cd "$(dirname "$0")"
 
 ROOT="$(cd .. && pwd)"
 SDK_ROOT="${CONNECTIQ_SDK:-}"
 
+# Newest installed SDK from the SDK Manager (macOS, Linux, Windows/Git Bash).
 if [ -z "$SDK_ROOT" ]; then
-    for d in "$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks"/connectiq-sdk-mac-*; do
+    for d in \
+        "$HOME/Library/Application Support/Garmin/ConnectIQ/Sdks"/connectiq-sdk-* \
+        "$HOME/.Garmin/ConnectIQ/Sdks"/connectiq-sdk-* \
+        "${APPDATA:-/nonexistent}/Garmin/ConnectIQ/Sdks"/connectiq-sdk-*; do
         [ -d "$d" ] || continue
         if [ -z "$SDK_ROOT" ] || [ "$d" -nt "$SDK_ROOT" ]; then
             SDK_ROOT="$d"
@@ -22,7 +28,7 @@ fi
 
 KEY="${CONNECTIQ_DEVELOPER_KEY:-$ROOT/garmin-core/developer_key.der}"
 if [ ! -f "$KEY" ]; then
-    echo "Developer key not found at $KEY" >&2
+    echo "Developer key not found at $KEY (set CONNECTIQ_DEVELOPER_KEY)" >&2
     exit 1
 fi
 
