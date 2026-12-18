@@ -49,6 +49,12 @@ const SLOT_DATE = 1;
 const SLOT_SUBDIAL = 2;
 const SLOT_SUN = 3;
 
+// fitText cache slots (label and value of the sub-dial fit separately).
+const FIT_DATE = 0;
+const FIT_SUB_LABEL = 1;
+const FIT_SUB_VALUE = 2;
+const FIT_SUN = 3;
+
 // Tap/highlight bounds of the three configurable fields, in design pixels.
 const SLOT_DATE_RECT = [641, 470, 223, 89];
 const SLOT_SUBDIAL_RECT = [376, 597, 272, 236];
@@ -210,6 +216,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _cache as Graphics.BufferedBitmapReference or Null;
     private var _cacheDirty = true;
     private var _cacheMinute = -1;
+
+    // Last fitted text per logical slot; fitText() only re-measures when the
+    // input value actually changes.
+    private var _fitInput = [null, null, null, null];
+    private var _fitOutput = [null, null, null, null];
 
     function initialize() {
         WatchFace.initialize();
@@ -571,7 +582,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             return;
         }
         var comp = getComplication(_slotDateId);
-        var txt = fitText(dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
+        var txt = fitTextCached(FIT_DATE, dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(DATE_X * _k),
                     Math.round(DATE_Y * _k),
@@ -596,13 +607,13 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
-            var l = fitText(dc, label, _fSun, 200.78 * _k);
+            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSun, 200.78 * _k);
             dc.drawText(Math.round(SUBDIAL_X * _k),
                         Math.round(SUBDIAL_LABEL_Y * _k),
                         _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
-        var v = fitText(dc, value, _fDate, 211.94 * _k);
+        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fDate, 211.94 * _k);
         dc.drawText(Math.round(SUBDIAL_X * _k),
                     Math.round(SUBDIAL_VALUE_Y * _k),
                     _fDate, v,
@@ -628,7 +639,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         if (label.length() > 0) {
             txt = label + " " + value;
         }
-        txt = fitText(dc, txt, _fSun, 368.1 * _k);
+        txt = fitTextCached(FIT_SUN, dc, txt, _fSun, 368.1 * _k);
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(SUN_X * _k),
                     Math.round(SUN_Y * _k),
@@ -664,6 +675,18 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         } catch (ex instanceof Lang.Exception) {
         }
         return Graphics.FONT_SYSTEM_XTINY;
+    }
+
+    function fitTextCached(slot as Number, dc as Dc, text as String, font,
+                           maxWidth as Number) as String {
+        var previous = _fitInput[slot];
+        if (previous != null and previous.equals(text)) {
+            return _fitOutput[slot] as String;
+        }
+        var fitted = fitText(dc, text, font, maxWidth);
+        _fitInput[slot] = text;
+        _fitOutput[slot] = fitted;
+        return fitted;
     }
 
     function fitText(dc as Dc, text as String, font, maxWidth as Number) as String {
