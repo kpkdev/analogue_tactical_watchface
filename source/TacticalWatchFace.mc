@@ -526,7 +526,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var ct = System.getClockTime();
         var box = secondHandClip(ct.sec, _lastSecond);
         dc.setClip(box[0], box[1], box[2], box[3]);
-        drawFace(dc, ct);
+        if (_cache != null) {
+            dc.drawBitmap(0, 0, _cache);
+            drawSecondHand(dc, ct);
+        } else {
+            drawFace(dc, ct);
+        }
         dc.clearClip();
         _lastSecond = ct.sec;
     }
