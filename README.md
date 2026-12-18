@@ -25,8 +25,8 @@ artwork:
   `9` glyph from the large numeral 9 in the same artwork.
 - **Live values** — the date, selected sub-dial complication and next sun event
   are redrawn with Garmin's built-in **Roboto Condensed**
-  Regular system vector font. Its size is fitted to the reference lettering
-  at each screen resolution, so the data text stays lighter than the artwork.
+  Bold system vector font. Its size is fitted to the reference lettering
+  at each screen resolution, giving the small complication text enough weight.
 - **Supplied hands** — hour, minute and second hands are the supplied alpha
   artwork in rotation-safe square crops centred on the dial pivot, so the
   full hand shape survives every rotation angle. Downscaling uses
@@ -133,7 +133,8 @@ python tools/build_art.py   # cleaned base + cropped hands for all sizes
 `tools/build_art.py` erases only the four sample value strings from the base
 by fitting the local dial texture, then scales the artwork with Lanczos.
 `tools/render_mockup.py` uses the same design spec; the offline preview uses
-the bundled Roboto Condensed Regular TTF to match Garmin's system vector font.
+the bundled Roboto Condensed variable TTF at weight 700 to match Garmin's
+RobotoCondensedBold system vector font.
 
 The earlier procedural drawing code, extra themes and unrelated design options
 were removed: the face is locked to the supplied design. Tapping the face opens
@@ -186,9 +187,10 @@ positions to keep it ticking in low power.
 
 ## Font licence
 
-The watch face uses Garmin's built-in Roboto Condensed system vector font.
-The offline preview bundles Roboto Condensed Regular, licensed under the SIL
-Open Font License 1.1 — see
+The watch face uses Garmin's built-in Roboto Condensed Bold system vector font.
+The offline preview bundles Roboto Condensed Regular and the variable-weight
+Roboto Condensed TTF (set to Bold), licensed under the SIL Open Font License
+1.1 — see
 [`art_source/fonts/RobotoCondensed-OFL.txt`](art_source/fonts/RobotoCondensed-OFL.txt).
 The originally supplied Barlow Condensed TTFs remain in `art_source/fonts/`
 as design-reference material under their own OFL licence

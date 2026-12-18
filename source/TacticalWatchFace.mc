@@ -556,12 +556,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         return _w <= 280 ? MIP_FACE_BG : FACE_BG;
     }
 
-    // Garmin's own Roboto Condensed (regular weight) vector font.  Keep a
-    // built-in fallback so an unavailable font can never crash the face.
+    // Garmin's own Roboto Condensed Bold vector font.  Keep a built-in
+    // fallback so an unavailable font can never crash the face.
     function vectorFont(size as Number) {
         try {
             var f = Graphics.getVectorFont({
-                :face => "RobotoCondensedRegular",
+                :face => ["RobotoCondensedBold", "RobotoCondensedRegular"],
                 :size => size
             });
             if (f != null) {

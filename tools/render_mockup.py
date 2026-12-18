@@ -31,7 +31,8 @@ BASE_1024 = BUILD / "face_base_clean_1024.png"
 
 
 def text_mask(text, size):
-    font = ImageFont.truetype(str(ART / "fonts" / "RobotoCondensed-Regular.ttf"), size)
+    font = ImageFont.truetype(str(ART / "fonts" / "RobotoCondensed-Variable.ttf"), size)
+    font.set_variation_by_axes([700])  # RobotoCondensedBold, matching the watch face
     width = int(font.getlength(text) + size * 2)
     height = size * 2
     canvas = Image.new("L", (max(1, width), max(1, height)), 0)
