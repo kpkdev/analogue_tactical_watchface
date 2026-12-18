@@ -40,8 +40,8 @@ const DATE_Y = 514.23;
 // the 6 and 5 numerals).  It sits outside the hour-hand reach, so only the
 // minute hand can ever pass over it.
 const SUBDIAL_X = 610.0;
-const SUBDIAL_LABEL_Y = 822.99;
-const SUBDIAL_VALUE_Y = 882.11;
+const SUBDIAL_LABEL_Y = 837.0;
+const SUBDIAL_VALUE_Y = 873.0;
 const SUN_X = 518.69;
 const SUN_Y = 374.24;
 
@@ -204,6 +204,8 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _secondHand;
     private var _fDate;
     private var _fSun;
+    private var _fSubLabel;
+    private var _fSubValue;
 
     // Selected complication ids for the date window, sub-dial and sun row.
     // The native editor supplies the defaults for each slot.
@@ -254,6 +256,10 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
         _fDate = vectorFont(dateSize);
         _fSun = vectorFont(sunSize);
+        // The relocated sub-dial is smaller than the original ring, so its
+        // two text lines use scaled-down fonts that stay inside the circle.
+        _fSubLabel = vectorFont(Math.round(_w * 0.031));
+        _fSubValue = vectorFont(Math.round(_w * 0.039));
 
         try {
             _batteryId = new Complications.Id(Complications.COMPLICATION_TYPE_BATTERY);
@@ -627,16 +633,16 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         // in build_art.py, so the relocated sub-dial needs no clearing.
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
-            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSun, 112.0 * _k);
+            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSubLabel, 112.0 * _k);
             dc.drawText(Math.round(SUBDIAL_X * _k),
                         Math.round(SUBDIAL_LABEL_Y * _k),
-                        _fSun, l,
+                        _fSubLabel, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
-        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fDate, 118.0 * _k);
+        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fSubValue, 118.0 * _k);
         dc.drawText(Math.round(SUBDIAL_X * _k),
                     Math.round(SUBDIAL_VALUE_Y * _k),
-                    _fDate, v,
+                    _fSubValue, v,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 

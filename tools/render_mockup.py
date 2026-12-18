@@ -144,10 +144,10 @@ def main():
 
     paste_text(img, "date", args.date, size, ink)
     # The sub-dial is a single complication; show the default Battery selection.
-    paste_text_at(img, "BAT", D.FONT_METRICS[size]["sun"],
-                  (610.0 * scale, 822.99 * scale), ink)
-    paste_text_at(img, "%d%%" % level, D.FONT_METRICS[size]["date"],
-                  (610.0 * scale, 882.11 * scale), ink)
+    paste_text_at(img, "BAT", int(round(size * 0.031)),
+                  (610.0 * scale, 837.0 * scale), ink)
+    paste_text_at(img, "%d%%" % level, int(round(size * 0.039)),
+                  (610.0 * scale, 873.0 * scale), ink)
     paste_text(img, "sun", args.sun, size, ink)
 
     img = img.convert("RGBA")
