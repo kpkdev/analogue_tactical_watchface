@@ -144,6 +144,38 @@ def mip_monochrome(im, brighten_red=False):
     return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
 
 
+
+def ring_mask(base_im):
+    """Mask the warm 24-hour ring numerals (radius 230..330, R>G)."""
+    arr = np.asarray(base_im.convert("RGB")).astype(np.int16)
+    r = arr[:, :, 0]
+    g = arr[:, :, 1]
+    yy, xx = np.indices(arr.shape[:2])
+    rr = np.sqrt((xx - 511.5) ** 2 + (yy - 511.5) ** 2)
+    return (r > g + 4) & (g > 60) & (rr > 230) & (rr < 330)
+
+
+def resize_mask(mask, width):
+    im = Image.fromarray((mask * 255).astype("uint8"))
+    im = im.resize((width, width), Image.Resampling.LANCZOS)
+    return np.asarray(im) > 100
+
+
+def dim_ring(face, mask):
+    """Lower the ring's luminance on AMOLED so it reads as secondary."""
+    arr = np.asarray(face.convert("RGB")).astype(np.float32)
+    arr[mask] *= 0.55
+    return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
+
+
+def mip_ring_mid(face, mask):
+    """Map the ring to the mid-grey of the MIP monochrome ramp."""
+    arr = np.asarray(face.convert("RGB")).astype(np.float32)
+    arr[mask, 0] = 118.0
+    arr[mask, 1] = 118.0 * 0.975
+    arr[mask, 2] = 118.0 * 0.88
+    return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
+
 def write_drawables_xml(width, include_launcher):
     target = D.resource_dir(width) / "drawables"
     entries = []
@@ -187,12 +219,18 @@ def main():
     view_base = make_view_base(base)
     view_base.save(BUILD / "face_base_clean_1024.png", optimize=True)
 
+    ring = ring_mask(view_base)
     for width in D.SCREEN_WIDTHS:
         target = D.resource_dir(width) / "drawables"
         target.mkdir(parents=True, exist_ok=True)
         face = view_base.resize((width, width), Image.Resampling.LANCZOS)
         if width <= 280:
             face = mip_monochrome(face)
+        rmask = resize_mask(ring, width)
+        if width <= 280:
+            face = mip_ring_mid(face, rmask)
+        else:
+            face = dim_ring(face, rmask)
         face.save(target / "face_base.png", optimize=True)
         print("built %dpx face background" % width)
         build_hands(width)
