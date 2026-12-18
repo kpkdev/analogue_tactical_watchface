@@ -2,3 +2,7 @@ build/
 *.prg
 *.iqt
 .DS_Store
+bin/
+*.iq
+*.debug.xml
+*-settings.json
