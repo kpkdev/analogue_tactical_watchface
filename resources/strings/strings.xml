@@ -6,4 +6,7 @@
     <string id="SecondHandOn">On</string>
     <string id="SecondHandOff">Off</string>
     <string id="SecondHandOnGesture">On gesture</string>
+    <string id="RingTitle">24-hour ring</string>
+    <string id="RingDim">Dim</string>
+    <string id="RingOff">Off</string>
 </strings>

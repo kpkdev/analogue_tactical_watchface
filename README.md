@@ -15,8 +15,9 @@ artwork:
 ## Design
 
 - **Exact artwork** — the supplied base dial is used as the background, so the
-  textured dial, index dots, reticle, sun icon, date window, sub-dial ring and
-  static lettering all match the reference. The busy outer minute-track bezel
+  textured dial, index dots, reticle, sun icon, date window and static
+  lettering all match the reference. The old 6 o'clock sub-dial was removed
+  from the artwork. The busy outer minute-track bezel
   (fine tick ring and outer rim blocks) has been removed from the artwork.
   The remaining dial is then scaled back up from the 918px cut-out to fill
   the full screen; live text, hand sprites and hit areas scale with it.
@@ -45,6 +46,16 @@ artwork:
 - **Configurable complications** — the date window, sub-dial and sun row
   are three native watch-face editor complication slots. Their defaults are
   the original date, Battery and next-sun-event readout.
+- **Lowest complication in sunrise style** — the old sub-dial ring is gone.
+  The lowest complication is drawn in the same style as the sunrise readout
+  at the top: the complication name on one centred row and its value on the
+  next, in the same font, size and ink. Its hit area covers the old sub-dial
+  box.
+- **24-hour ring: Dim / Off** — the inner 24-hour ring is dimmed by default
+  (55 % luminance on AMOLED, mid-grey on the MIP monochrome ramp) and can be
+  turned off entirely. `build_art.py` generates a background for each option;
+  only the selected one is loaded. The setting is available in the phone
+  settings and the on-watch tap menu.
 
 The supplied reference and source layers are kept in [`art_source/`](art_source)
 and are not packaged; only the generated, screen-sized resources are compiled
@@ -62,8 +73,8 @@ luminance ramp:
   readable by brightness rather than hue; and
 - the textured background stays near-black, preserving the original depth.
 
-Live values use the matching ink `#E2DCC7` and sub-dial clearing uses
-`#0D0D0C`. `tools/build_art.py` applies this conversion only to the 260/280
+Live values use the matching ink `#E2DCC7`. `tools/build_art.py` applies
+this conversion only to the 260/280
 resources, and `tools/render_mockup.py` uses the same text and background
 colours for those sizes. The MIP preview above is a 2× upscale of the 280px
 mockup shown at `11:20:43` so the second hand is clear of the 9 marker.
@@ -139,9 +150,9 @@ RobotoCondensedBold system vector font.
 
 The earlier procedural drawing code, extra themes and unrelated design options
 were removed: the face is locked to the supplied design. Tapping the face opens
-a small on-watch menu with one setting, **Second hand**, with the choices
-**On**, **Off** and **On gesture** (also exposed through the Connect IQ phone
-settings).
+a small on-watch menu with **Second hand** (On / Off / On gesture) and
+**24-hour ring** (Dim / Off); both are also exposed through the Connect IQ
+phone settings.
 
 ## Second-hand modes
 
@@ -168,14 +179,15 @@ The fēnix 8 native **Edit Watch Face** editor exposes three data fields:
 | Slot | Default selected type | Default display |
 | --- | --- | --- |
 | 1 — date window | Day of Week (`WEEKDAY_MONTHDAY`) | `THU 17` |
-| 2 — sub-dial | Battery | `BAT` / `98%` |
+| 2 — lowest complication | Battery | `BAT` / `98%` (two rows) |
 | 3 — sun row | Sunset | `SUNSET 16:53` / next sun event |
 
 Every slot lists the built-in Garmin complication types. Choosing a different
-type replaces that field: the date window shows the value, the sub-dial shows
-the complication's short label and value, and the sun row shows its label and
-value. The sub-dial is always a single complication: its default Battery
-selection shows only the battery percentage, with no UTC time mixed in.
+type replaces that field: the date window shows the value, the lowest
+complication shows its short label above its value in the sunrise style, and
+the sun row shows its label and value on one line. The lowest complication is
+always a single complication: its default Battery selection shows only the
+battery percentage, with no UTC time mixed in.
 
 The configuration uses the standard Connect IQ watch-face configuration API
 (`resources/configs/watchface.xml`), so it works with the on-device editor
@@ -188,8 +200,26 @@ still opens the small second-hand settings menu.
 On AMOLED devices the face dims substantially when the watch enters always-on
 sleep and stops the second hand. On MIP devices the normal full face is kept
 (no extra dim overlay). With the second hand set to **On**, the Solar MIP
-models use tightly clipped partial updates only around the old/new second-hand
-positions to keep it ticking in low power.
+models set a clip around the old/new second-hand positions, blit the cached
+layer and draw only the second hand.
+
+## Performance
+
+`onLayout()` builds a full-screen `BufferedBitmap` cache of the artwork, the
+three live text fields and the hour/minute hands. It is rebuilt only when the
+minute changes, a complication callback fires, a setting changes or the face
+enters/leaves sleep. `onUpdate()` blits the cache and draws only the second
+hand; the low-power `onPartialUpdate()` does the same inside the second-hand
+clip. The 1 Hz `Timer` was removed (the system already calls onUpdate once a
+second in high power and once a minute in low power), settings are read once
+via `AppBase.onStart` / `onSettingsChanged` (never from onUpdate), and
+`fitText()` caches its fitted string per slot/value.
+
+Simulator Watch Face Diagnostics on the fēnix 8 Solar 47 mm (low power,
+second hand On): total time 52612 → 19313, execution 15638 → 7767, graphics
+3486 → 106, display 33488 → 11440. See `docs/verification/README.md` for the
+before/after screenshots, the AMOLED sleep capture and the 06:30 / 12:30
+design captures.
 
 ## Font licence
 

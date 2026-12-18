@@ -14,7 +14,6 @@ import Toybox.System;
 import Toybox.Math;
 import Toybox.Time;
 import Toybox.Lang;
-import Toybox.Timer;
 import Toybox.Complications;
 
 const WEEKDAYS = ["", "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -37,8 +36,9 @@ const MIP_GESTURE_MS = 8000;
 // Text centres measured from the reference ink, in the 1024 design space.
 const DATE_X = 750.71;
 const DATE_Y = 514.23;
-// The label/value pair is shifted down so its ink block is centred on the
-// visual centre of the circular sub-dial (y ~= 714 in the 1024 design space).
+// The old sub-dial ring is gone.  The lowest complication is drawn in the
+// same style as the sunrise readout at the top, as two centred rows (name
+// above value) around the old sub-dial's centre.
 const SUBDIAL_X = 512.0;
 const SUBDIAL_LABEL_Y = 681.99;
 const SUBDIAL_VALUE_Y = 741.11;
@@ -50,6 +50,12 @@ const SLOT_DATE = 1;
 const SLOT_SUBDIAL = 2;
 const SLOT_SUN = 3;
 
+// fitText cache slots (label and value of the sub-dial fit separately).
+const FIT_DATE = 0;
+const FIT_SUB_LABEL = 1;
+const FIT_SUB_VALUE = 2;
+const FIT_SUN = 3;
+
 // Tap/highlight bounds of the three configurable fields, in design pixels.
 const SLOT_DATE_RECT = [641, 470, 223, 89];
 const SLOT_SUBDIAL_RECT = [376, 597, 272, 236];
@@ -58,9 +64,11 @@ const SLOT_SUN_RECT = [367, 276, 303, 128];
 class AnalogueTacticalApp extends Application.AppBase {
 
     private var _editMode = false;
+    private var _view = null;
 
     function initialize() {
         AppBase.initialize();
+        _view = new TacticalWatchFace();
     }
 
     function onStart(state as Dictionary?) as Void {
@@ -71,17 +79,34 @@ class AnalogueTacticalApp extends Application.AppBase {
                 _editMode = launched as Lang.Boolean;
             }
         }
+        if (_view != null) {
+            _view.onSettingsChanged();
+        }
+    }
+
+    // Phone-side settings changed: forward to the face (reads the property
+    // once and marks its cache dirty).
+    function onSettingsChanged() as Void {
+        if (_view != null) {
+            _view.onSettingsChanged();
+        }
     }
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        var view = new TacticalWatchFace();
-        return [view, new FaceTapDelegate(view, _editMode)];
+        if (_view == null) {
+            _view = new TacticalWatchFace();
+        }
+        return [_view, new FaceTapDelegate(_view, _editMode)];
     }
 
     function getSettingsView() as [Views] or [Views, InputDelegates] or Null {
         return [SettingsMenu.topMenu(), new SettingsTopDelegate()];
     }
 
+}
+
+function getApp() as AnalogueTacticalApp {
+    return Application.getApp() as AnalogueTacticalApp;
 }
 
 // Tap anywhere on the face opens the small on-watch settings menu.
@@ -159,10 +184,10 @@ class SlotHighlight extends WatchUi.Drawable {
 
 class TacticalWatchFace extends WatchUi.WatchFace {
 
-    private var _timer;
     private var _lastMinute = -1;
     private var _sleep = false;
     private var _secMode = SEC_MODE_ON;
+    private var _ringMode = RING_DIM;
     private var _partialUpdatesAllowed = true;
     private var _lastSecond = -1;
     private var _gestureUntil = 0;
@@ -189,9 +214,18 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _sunriseId = null;
     private var _sunsetId = null;
 
+    // Full-screen cache of the static face layer (artwork + live text).
+    private var _cache as Graphics.BufferedBitmapReference or Null;
+    private var _cacheDirty = true;
+    private var _cacheMinute = -1;
+
+    // Last fitted text per logical slot; fitText() only re-measures when the
+    // input value actually changes.
+    private var _fitInput = [null, null, null, null];
+    private var _fitOutput = [null, null, null, null];
+
     function initialize() {
         WatchFace.initialize();
-        _timer = new Timer.Timer();
     }
 
     function onLayout(dc as Dc) as Void {
@@ -201,7 +235,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _cy = _h / 2;
         _k = _w / 1024.0;
 
-        _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+        loadBackground();
         _hourHand = WatchUi.loadResource(Rez.Drawables.HourHand);
         _minuteHand = WatchUi.loadResource(Rez.Drawables.MinuteHand);
         _secondHand = WatchUi.loadResource(Rez.Drawables.SecondHand);
@@ -229,6 +263,66 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
 
         loadWatchFaceConfig();
+        buildCache();
+    }
+
+    // ------------------------------------------------------------ cache
+
+    // Load only the background variant selected by the 24-hour ring setting.
+    function loadBackground() as Void {
+        try {
+            if (_ringMode == RING_OFF) {
+                _bg = WatchUi.loadResource(Rez.Drawables.FaceBaseRingOff);
+            } else {
+                _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+            }
+        } catch (ex instanceof Lang.Exception) {
+            _bg = WatchUi.loadResource(Rez.Drawables.FaceBase);
+        }
+        _cacheDirty = true;
+    }
+
+    function buildCache() as Void {
+        _cache = null;
+        try {
+            _cache = Graphics.createBufferedBitmap({
+                :width => _w,
+                :height => _h
+            });
+        } catch (ex instanceof Lang.Exception) {
+            _cache = null;
+        }
+        _cacheDirty = true;
+        _cacheMinute = -1;
+    }
+
+    // Static layer of drawFace(): the artwork, the three text fields and the
+    // hour + minute hands, which only change once a minute.
+    function drawCacheContent(dc as Dc, ct) as Void {
+        if (_bg != null) {
+            dc.drawBitmap(0, 0, _bg);
+        }
+        drawDateSlot(dc);
+        drawSubdialSlot(dc);
+        drawSunSlot(dc);
+        drawSlowHands(dc, ct);
+    }
+
+    function rebuildCache(ct) as Void {
+        _cacheDirty = false;
+        _cacheMinute = ct.min;
+        if (_cache == null) {
+            return;
+        }
+        var bmp = _cache.get() as Graphics.BufferedBitmap;
+        if (bmp == null) {
+            return;
+        }
+        var dc = bmp.getDc();
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        drawCacheContent(dc, ct);
+        drawSleepDim(dc);
     }
 
     // ------------------------------------------------- watch-face editor
@@ -280,6 +374,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _slotSubId = subId;
         _slotSunId = sunId;
         subscribeActiveComplications();
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
@@ -360,52 +455,49 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function onShow() as Void {
         if (!_sleep) {
-            _timer.start(method(:onTimer), 1000, true);
             startGestureWindow();
         }
         WatchUi.requestUpdate();
     }
 
-    function onHide() as Void {
-        _timer.stop();
-    }
-
     function onEnterSleep() as Void {
         _sleep = true;
-        _timer.stop();
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
     function onExitSleep() as Void {
         _sleep = false;
         startGestureWindow();
-        _timer.start(method(:onTimer), 1000, true);
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
     function onCompChange(id as Complications.Id) as Void {
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
-    // Repaint every second only while the second hand is enabled; otherwise
-    // the face only needs a repaint when the minute ticks over.
-    function onTimer() as Void {
-        if (_sleep) {
-            return;
-        }
-        var ct = System.getClockTime();
-        if (_secMode != SEC_MODE_OFF or ct.min != _lastMinute) {
-            _lastMinute = ct.min;
-            WatchUi.requestUpdate();
-        }
-    }
-
-    function readSettings() as Void {
+    // Called at start, on phone settings changes and after the on-watch
+    // settings menu: read the second-hand mode once (never from onUpdate).
+    function onSettingsChanged() as Void {
         var mode = secondHandMode();
-        if (mode != _secMode and mode == SEC_MODE_GESTURE and !_sleep) {
-            startGestureWindow();
+        if (mode != _secMode) {
+            _cacheDirty = true;
+            if (mode == SEC_MODE_GESTURE and !_sleep) {
+                startGestureWindow();
+            }
         }
         _secMode = mode;
+        var ring = ringMode();
+        if (ring != _ringMode) {
+            _ringMode = ring;
+            _cacheDirty = true;
+            if (_bg != null) {
+                loadBackground();
+            }
+        }
+        WatchUi.requestUpdate();
     }
 
     function startGestureWindow() as Void {
@@ -415,15 +507,36 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function onUpdate(dc as Dc) as Void {
-        readSettings();
         var ct = System.getClockTime();
-
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        drawFace(dc, ct);
+        if (ct.min != _lastMinute) {
+            _cacheDirty = true;
+        }
+        if (_cache == null) {
+            buildCache();
+        }
+        if (_cache == null) {
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+            dc.clear();
+            drawFace(dc, ct);
+        } else {
+            if (_cacheDirty) {
+                rebuildCache(ct);
+            }
+            dc.drawBitmap(0, 0, _cache);
+            drawSecondHand(dc, ct);
+        }
 
         _lastMinute = ct.min;
         _lastSecond = ct.sec;
+    }
+
+    function drawSleepDim(dc as Dc) as Void {
+        // AMOLED always-on mode: leave the artwork and hands visible but dim
+        // the whole face substantially and stop the second hand.
+        if (_sleep and _w >= 400) {
+            dc.setColor(0x99000000, 0x99000000);
+            dc.fillRectangle(0, 0, _w, _h);
+        }
     }
 
     function drawFace(dc as Dc, ct) as Void {
@@ -435,13 +548,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         drawSubdialSlot(dc);
         drawSunSlot(dc);
         drawHands(dc, ct);
-
-        // AMOLED always-on mode: leave the artwork and hands visible but dim
-        // the whole face substantially and stop the second hand.
-        if (_sleep and _w >= 400) {
-            dc.setColor(0x99000000, 0x99000000);
-            dc.fillRectangle(0, 0, _w, _h);
-        }
+        drawSleepDim(dc);
     }
 
     // In low-power mode Solar MIP displays call this every second.  Redraw
@@ -454,7 +561,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var ct = System.getClockTime();
         var box = secondHandClip(ct.sec, _lastSecond);
         dc.setClip(box[0], box[1], box[2], box[3]);
-        drawFace(dc, ct);
+        if (_cache != null) {
+            dc.drawBitmap(0, 0, _cache);
+            drawSecondHand(dc, ct);
+        } else {
+            drawFace(dc, ct);
+        }
         dc.clearClip();
         _lastSecond = ct.sec;
     }
@@ -494,7 +606,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             return;
         }
         var comp = getComplication(_slotDateId);
-        var txt = fitText(dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
+        var txt = fitTextCached(FIT_DATE, dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(DATE_X * _k),
                     Math.round(DATE_Y * _k),
@@ -511,24 +623,20 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var label = complicationLabel(comp);
         var value = complicationValue(_slotSubId, comp);
 
-        // Hide the printed UTC label and the original battery row; every
-        // selected sub-dial complication gets its own label and single value.
-        dc.setColor(faceBg(), faceBg());
-        fillDesignRect(dc, 460.69, 628.01, 102.62, 49.08);
-        fillDesignRect(dc, 431.69, 745.13, 165.09, 50.2);
-
+        // Same style as the sunrise readout, as two centred rows: the
+        // complication name on the first row and its value below it.
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
-            var l = fitText(dc, label, _fSun, 200.78 * _k);
+            var l = fitTextCached(FIT_SUB_LABEL, dc, label, _fSun, 368.1 * _k);
             dc.drawText(Math.round(SUBDIAL_X * _k),
                         Math.round(SUBDIAL_LABEL_Y * _k),
                         _fSun, l,
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
-        var v = fitText(dc, value, _fDate, 211.94 * _k);
+        var v = fitTextCached(FIT_SUB_VALUE, dc, value, _fSun, 368.1 * _k);
         dc.drawText(Math.round(SUBDIAL_X * _k),
                     Math.round(SUBDIAL_VALUE_Y * _k),
-                    _fDate, v,
+                    _fSun, v,
                     Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
@@ -551,7 +659,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         if (label.length() > 0) {
             txt = label + " " + value;
         }
-        txt = fitText(dc, txt, _fSun, 368.1 * _k);
+        txt = fitTextCached(FIT_SUN, dc, txt, _fSun, 368.1 * _k);
         dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(SUN_X * _k),
                     Math.round(SUN_Y * _k),
@@ -587,6 +695,18 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         } catch (ex instanceof Lang.Exception) {
         }
         return Graphics.FONT_SYSTEM_XTINY;
+    }
+
+    function fitTextCached(slot as Number, dc as Dc, text as String, font,
+                           maxWidth as Number) as String {
+        var previous = _fitInput[slot];
+        if (previous != null and previous.equals(text)) {
+            return _fitOutput[slot] as String;
+        }
+        var fitted = fitText(dc, text, font, maxWidth);
+        _fitInput[slot] = text;
+        _fitOutput[slot] = fitted;
+        return fitted;
     }
 
     function fitText(dc as Dc, text as String, font, maxWidth as Number) as String {
@@ -651,9 +771,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     // --------------------------------------------------------------- hands
 
-    function drawHands(dc as Dc, ct) as Void {
-        var hourDeg = ((ct.hour % 12) + ct.min / 60.0 + ct.sec / 3600.0) * 30.0;
-        var minuteDeg = (ct.min + ct.sec / 60.0) * 6.0;
+    // Hour and minute hands are baked into the cached layer and therefore
+    // rotated at minute resolution only.
+    function drawSlowHands(dc as Dc, ct) as Void {
+        var hourDeg = ((ct.hour % 12) + ct.min / 60.0) * 30.0;
+        var minuteDeg = ct.min * 6.0;
 
         drawRotatedHand(dc, _hourHand,
                          _hourHand.getWidth() / 2.0, _hourHand.getHeight() / 2.0,
@@ -661,12 +783,19 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         drawRotatedHand(dc, _minuteHand,
                          _minuteHand.getWidth() / 2.0, _minuteHand.getHeight() / 2.0,
                          minuteDeg - MINUTE_BASE_ANGLE);
+    }
 
+    function drawSecondHand(dc as Dc, ct) as Void {
         if (secondHandVisible()) {
             drawRotatedHand(dc, _secondHand,
                              _secondHand.getWidth() / 2.0, _secondHand.getHeight() / 2.0,
                              ct.sec * 6.0 - SECOND_BASE_ANGLE);
         }
+    }
+
+    function drawHands(dc as Dc, ct) as Void {
+        drawSlowHands(dc, ct);
+        drawSecondHand(dc, ct);
     }
 
     // Rotate a hand bitmap about its pivot (measured inside the crop) and
