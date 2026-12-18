@@ -1,6 +1,6 @@
 # Privacy Policy — Analogue Tactical
 
-**Last updated:** 2025-01-01
+**Last updated:** 2026-12-18
 
 ## Overview
 

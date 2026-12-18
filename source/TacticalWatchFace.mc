@@ -194,6 +194,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _lastSecond = -1;
     private var _gestureUntil = 0;
     private var _lastCompUpdate = 0;
+    private var _compPending = false;
     private var _subscribedIds as Array<Complications.Id> = [];
 
     private var _w = 454;
@@ -486,16 +487,28 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         WatchUi.requestUpdate();
     }
 
-    // Throttle complication-driven redraws so a live heart-rate feed can't
-    // repaint every second. The second hand is drawn outside the cache and
-    // is unaffected by this throttle.
+    // Throttle complication-driven cache rebuilds so a live heart-rate feed
+    // can't rebuild the cache every second. A change is never dropped: it is
+    // remembered in _compPending and applied by onUpdate() once the 10 s
+    // window has passed (or at the next minute rebuild). The second hand is
+    // drawn outside the cache and is unaffected by this throttle.
     function onCompChange(id as Complications.Id) as Void {
-        var ct = System.getClockTime();
-        var now = ct.hour * 3600 + ct.min * 60 + ct.sec;
-        if ((now - _lastCompUpdate >= 10) || (now < _lastCompUpdate)) {
-            _lastCompUpdate = now;
-            _cacheDirty = true;
+        _compPending = true;
+        if (compThrottleOpen(System.getClockTime())) {
             WatchUi.requestUpdate();
+        }
+    }
+
+    function compThrottleOpen(ct) as Boolean {
+        var now = ct.hour * 3600 + ct.min * 60 + ct.sec;
+        return (now - _lastCompUpdate >= 10) || (now < _lastCompUpdate);
+    }
+
+    function applyPendingComp(ct) as Void {
+        if (_compPending and (_cacheDirty or compThrottleOpen(ct))) {
+            _compPending = false;
+            _cacheDirty = true;
+            _lastCompUpdate = ct.hour * 3600 + ct.min * 60 + ct.sec;
         }
     }
 
@@ -542,6 +555,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         if (ct.min != _lastMinute) {
             _cacheDirty = true;
         }
+        applyPendingComp(ct);
         if (_cache == null) {
             buildCache();
         }
