@@ -54,3 +54,13 @@ sub-dial ring was removed and the lowest complication is now drawn in the
 sunrise style as two centred rows (name above value). `a847_1010.png` and
 `a47_1010.png` show it unobstructed. The perf-state captures in
 `after_perf/` are unchanged (they predate the design work).
+
+## AMOLED always-on layout
+
+When `System.getDeviceSettings().requiresBurnInProtection` is true and the
+face is asleep, `onUpdate` clears to black and draws only the 12/3/6/9
+markers plus thin hour/minute lines in dim ink; no dial artwork, cache or
+second hand. The layout is nudged on a 7x7 pixel grid each minute.
+`after/aod_a847_0630.png` and `after/aod_a847_0631.png` show two minutes.
+On MIP (`requiresBurnInProtection` false) the normal low-power full face is
+unchanged.

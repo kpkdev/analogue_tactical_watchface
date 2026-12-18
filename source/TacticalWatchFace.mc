@@ -23,6 +23,8 @@ const FACE_BG = 0x080A07;
 // Keep these live-text colours on that same ramp.
 const MIP_FACE_INK = 0xE2DCC7;
 const MIP_FACE_BG = 0x0D0D0C;
+// Dim ink for the AMOLED burn-in-protected always-on layout.
+const SLEEP_INK = 0x6E7268;
 
 // Measured clockwise-from-12 angles of the unmodified supplied hand artwork.
 const HOUR_BASE_ANGLE = 350.0;
@@ -186,6 +188,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     private var _lastMinute = -1;
     private var _sleep = false;
+    private var _burnInProtection = false;
     private var _secMode = SEC_MODE_ON;
     private var _ringMode = RING_DIM;
     private var _partialUpdatesAllowed = true;
@@ -234,6 +237,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _cx = _w / 2;
         _cy = _h / 2;
         _k = _w / 1024.0;
+
+        try {
+            _burnInProtection = System.getDeviceSettings().requiresBurnInProtection;
+        } catch (ex instanceof Lang.Exception) {
+            _burnInProtection = false;
+        }
 
         loadBackground();
         _hourHand = WatchUi.loadResource(Rez.Drawables.HourHand);
@@ -508,6 +517,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function onUpdate(dc as Dc) as Void {
         var ct = System.getClockTime();
+        if (_sleep and _burnInProtection) {
+            drawSleepLayout(dc, ct);
+            _lastMinute = ct.min;
+            _lastSecond = ct.sec;
+            return;
+        }
         if (ct.min != _lastMinute) {
             _cacheDirty = true;
         }
@@ -528,6 +543,41 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
         _lastMinute = ct.min;
         _lastSecond = ct.sec;
+    }
+
+    // AMOLED burn-in-protected always-on layout: only the 12/3/6/9 markers
+    // and thin hour/minute hands.  No artwork, cache, text or second hand;
+    // the whole layout shifts a few pixels on a 7x7 grid every minute.
+    function drawSleepLayout(dc as Dc, ct) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        var s = _w;
+        var ox = (ct.min % 7) - 3;
+        var oy = (Math.floor(ct.min / 7) % 7) - 3;
+        var cx = _cx + ox;
+        var cy = _cy + oy;
+
+        dc.setColor(SLEEP_INK, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, cy - s * 0.32, _fDate, "12",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(cx + s * 0.34, cy, _fDate, "3",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(cx, cy + s * 0.32, _fDate, "6",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(cx - s * 0.34, cy, _fDate, "9",
+                    Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+
+        var hourDeg = ((ct.hour % 12) + ct.min / 60.0) * 30.0;
+        var minuteDeg = ct.min * 6.0;
+        var hAng = hourDeg * Math.PI / 180.0;
+        var mAng = minuteDeg * Math.PI / 180.0;
+        dc.setPenWidth(2);
+        dc.drawLine(cx, cy,
+                    cx + Math.sin(hAng) * s * 0.24,
+                    cy - Math.cos(hAng) * s * 0.24);
+        dc.drawLine(cx, cy,
+                    cx + Math.sin(mAng) * s * 0.37,
+                    cy - Math.cos(mAng) * s * 0.37);
     }
 
     function drawSleepDim(dc as Dc) as Void {
