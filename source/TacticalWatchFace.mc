@@ -189,6 +189,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     private var _sunriseId = null;
     private var _sunsetId = null;
 
+    // Full-screen cache of the static face layer (artwork + live text).
+    private var _cache as Graphics.BufferedBitmapReference or Null;
+    private var _cacheDirty = true;
+    private var _cacheMinute = -1;
+
     function initialize() {
         WatchFace.initialize();
         _timer = new Timer.Timer();
@@ -229,6 +234,50 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
 
         loadWatchFaceConfig();
+        buildCache();
+    }
+
+    // ------------------------------------------------------------ cache
+
+    function buildCache() as Void {
+        _cache = null;
+        try {
+            _cache = Graphics.createBufferedBitmap({
+                :width => _w,
+                :height => _h
+            });
+        } catch (ex instanceof Lang.Exception) {
+            _cache = null;
+        }
+        _cacheDirty = true;
+        _cacheMinute = -1;
+    }
+
+    // Static layer of drawFace(): the artwork and the three text fields.
+    // Hands are drawn separately unless they are baked in as well.
+    function drawCacheContent(dc as Dc, ct) as Void {
+        if (_bg != null) {
+            dc.drawBitmap(0, 0, _bg);
+        }
+        drawDateSlot(dc);
+        drawSubdialSlot(dc);
+        drawSunSlot(dc);
+    }
+
+    function rebuildCache(ct) as Void {
+        _cacheDirty = false;
+        _cacheMinute = ct.min;
+        if (_cache == null) {
+            return;
+        }
+        var bmp = _cache.get() as Graphics.BufferedBitmap;
+        if (bmp == null) {
+            return;
+        }
+        var dc = bmp.getDc();
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        drawCacheContent(dc, ct);
     }
 
     // ------------------------------------------------- watch-face editor
@@ -373,6 +422,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     function onEnterSleep() as Void {
         _sleep = true;
         _timer.stop();
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
@@ -380,10 +430,12 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         _sleep = false;
         startGestureWindow();
         _timer.start(method(:onTimer), 1000, true);
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
     function onCompChange(id as Complications.Id) as Void {
+        _cacheDirty = true;
         WatchUi.requestUpdate();
     }
 
@@ -402,6 +454,9 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function readSettings() as Void {
         var mode = secondHandMode();
+        if (mode != _secMode) {
+            _cacheDirty = true;
+        }
         if (mode != _secMode and mode == SEC_MODE_GESTURE and !_sleep) {
             startGestureWindow();
         }
@@ -417,13 +472,36 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     function onUpdate(dc as Dc) as Void {
         readSettings();
         var ct = System.getClockTime();
-
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
-        dc.clear();
-        drawFace(dc, ct);
+        if (ct.min != _lastMinute) {
+            _cacheDirty = true;
+        }
+        if (_cache == null) {
+            buildCache();
+        }
+        if (_cache == null) {
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+            dc.clear();
+            drawFace(dc, ct);
+        } else {
+            if (_cacheDirty) {
+                rebuildCache(ct);
+            }
+            dc.drawBitmap(0, 0, _cache);
+            drawHands(dc, ct);
+            drawSleepDim(dc);
+        }
 
         _lastMinute = ct.min;
         _lastSecond = ct.sec;
+    }
+
+    function drawSleepDim(dc as Dc) as Void {
+        // AMOLED always-on mode: leave the artwork and hands visible but dim
+        // the whole face substantially and stop the second hand.
+        if (_sleep and _w >= 400) {
+            dc.setColor(0x99000000, 0x99000000);
+            dc.fillRectangle(0, 0, _w, _h);
+        }
     }
 
     function drawFace(dc as Dc, ct) as Void {
@@ -435,13 +513,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         drawSubdialSlot(dc);
         drawSunSlot(dc);
         drawHands(dc, ct);
-
-        // AMOLED always-on mode: leave the artwork and hands visible but dim
-        // the whole face substantially and stop the second hand.
-        if (_sleep and _w >= 400) {
-            dc.setColor(0x99000000, 0x99000000);
-            dc.fillRectangle(0, 0, _w, _h);
-        }
+        drawSleepDim(dc);
     }
 
     // In low-power mode Solar MIP displays call this every second.  Redraw
