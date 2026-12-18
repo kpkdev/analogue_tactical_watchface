@@ -46,3 +46,11 @@ Design-change images (items 11–12) can be regenerated with:
 python tools/build_art.py
 python tools/render_mockup.py 454 build/mockup_454.png --time 06:30 --no-seconds
 ```
+
+## Final design revision
+
+The `after/` design captures were refreshed after the final tweak: the
+sub-dial ring was removed and the lowest complication is now drawn in the
+sunrise style as two centred rows (name above value). `a847_1010.png` and
+`a47_1010.png` show it unobstructed. The perf-state captures in
+`after_perf/` are unchanged (they predate the design work).
