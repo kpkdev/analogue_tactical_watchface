@@ -7,6 +7,11 @@ procedural approximation.
 
 ![Analogue Tactical preview](docs/preview.png)
 
+The fēnix 8 Solar (MIP) builds use a warm monochrome rendition of the same
+artwork:
+
+![Monochrome Solar MIP preview](docs/preview-mip.png)
+
 ## Design
 
 - **Exact artwork** — the supplied base dial is used as the background, so the
@@ -29,9 +34,9 @@ procedural approximation.
   alpha edge before bilinear rotation, avoiding speckles from quantised
   partial alpha while keeping the rotated edges smooth. On those 64-colour
   MIP displays the hand bitmaps also disable Floyd–Steinberg dithering and
-  use palette-matched olive midtones along the outer silhouette (`#555500`)
-  and lume border (`#AAAA55`) instead of a two-tone stair step. Their base
-  angles were measured from the artwork.
+  use midtone blends along the outer silhouette and lume border before the
+  monochrome pass instead of a two-tone stair step. Their base angles were
+  measured from the artwork.
 - **Live hands** — hour/minute/second angles follow the watch clock; the second
   hand runs at 1 Hz. The supplied artwork is not rotated or repainted by hand.
 - **Sun readout** — reads the Connect IQ sunrise/sunset complications and
@@ -44,6 +49,24 @@ procedural approximation.
 The supplied reference and source layers are kept in [`art_source/`](art_source)
 and are not packaged; only the generated, screen-sized resources are compiled
 into the watch face.
+
+## MIP monochrome palette
+
+The AMOLED builds (416/454px) retain the supplied colour artwork. The two
+fēnix 8 Solar MIP builds (260/280px) instead use one warm ivory-to-charcoal
+luminance ramp:
+
+- the dial's main numerals, markers and hands use the bright warm-ivory end;
+- the secondary 24-hour numerals and fine details settle into a mid grey;
+- the former red second-hand tip maps to the brightest off-white, keeping it
+  readable by brightness rather than hue; and
+- the textured background stays near-black, preserving the original depth.
+
+Live values use the matching ink `#E2DCC7` and sub-dial clearing uses
+`#0D0D0C`. `tools/build_art.py` applies this conversion only to the 260/280
+resources, and `tools/render_mockup.py` uses the same text and background
+colours for those sizes. The MIP preview above is a 2× upscale of the 280px
+mockup shown at `11:20:43` so the second hand is clear of the 9 marker.
 
 ## Supported devices
 

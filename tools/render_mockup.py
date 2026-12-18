@@ -4,6 +4,8 @@
 This uses the same artwork, hand angles and Garmin Roboto Condensed system
 font sizes as the Monkey C watch face.  It is a preview tool, not the build
 source: the packaged resources are already generated in resources*/.
+The 260/280 MIP sizes use the same warm monochrome ink and background as the
+packaged resources.
 
 Usage:
     python tools/render_mockup.py [size] [out.png]
@@ -23,6 +25,8 @@ import design_spec as D
 ART = D.ROOT / "art_source"
 BUILD = D.ROOT / "build"
 INK = (204, 209, 184)
+MIP_INK = (226, 220, 199)
+MIP_BG = (13, 13, 12)
 BASE_1024 = BUILD / "face_base_clean_1024.png"
 
 
@@ -39,19 +43,19 @@ def text_mask(text, size):
     return canvas.crop(box)
 
 
-def paste_text(img, field, text, size):
+def paste_text(img, field, text, size, ink=INK):
     spec = D.TEXT[field]
     scale = size / D.DESIGN
     mask = text_mask(text, D.FONT_METRICS[size][field])
-    color = Image.new("RGB", mask.size, INK)
+    color = Image.new("RGB", mask.size, ink)
     cx = int(round(spec["center"][0] * scale))
     cy = int(round(spec["center"][1] * scale))
     img.paste(color, (cx - mask.width // 2, cy - mask.height // 2), mask)
 
 
-def paste_text_at(img, text, size, center):
+def paste_text_at(img, text, size, center, ink=INK):
     mask = text_mask(text, size)
-    color = Image.new("RGB", mask.size, INK)
+    color = Image.new("RGB", mask.size, ink)
     img.paste(color, (int(round(center[0])) - mask.width // 2,
                        int(round(center[1])) - mask.height // 2), mask)
 
@@ -122,6 +126,8 @@ def main():
 
     size = args.size
     scale = size / D.DESIGN
+    ink = MIP_INK if size <= 280 else INK
+    bg = MIP_BG if size <= 280 else D.BATTERY_BG
     img = load_background(size).convert("RGB")
     draw = ImageDraw.Draw(img)
 
@@ -133,20 +139,20 @@ def main():
         by0 = int(round(y0 * scale))
         by1 = int(round(y1 * scale))
         used = int(round((bx1 - bx0) * level / 100.0))
-        draw.rectangle((bx0 + used, by0, bx1, by1), fill=D.BATTERY_BG)
+        draw.rectangle((bx0 + used, by0, bx1, by1), fill=bg)
 
-    paste_text(img, "date", args.date, size)
+    paste_text(img, "date", args.date, size, ink)
     # The sub-dial is a single complication; show the default Battery selection.
     for x, y, w, h in ((460.69, 628.01, 102.62, 49.08),
                         (431.69, 745.13, 165.09, 50.2)):
         draw.rectangle((int(round(x * scale)), int(round(y * scale)),
                         int(round((x + w) * scale)), int(round((y + h) * scale))),
-                       fill=D.BATTERY_BG)
+                       fill=bg)
     paste_text_at(img, "BAT", D.FONT_METRICS[size]["sun"],
-                  (512.0 * scale, 681.99 * scale))
+                  (512.0 * scale, 681.99 * scale), ink)
     paste_text_at(img, "%d%%" % level, D.FONT_METRICS[size]["date"],
-                  (512.0 * scale, 741.11 * scale))
-    paste_text(img, "sun", args.sun, size)
+                  (512.0 * scale, 741.11 * scale), ink)
+    paste_text(img, "sun", args.sun, size, ink)
 
     img = img.convert("RGBA")
     hh, mm, ss = parse_time(args.time)

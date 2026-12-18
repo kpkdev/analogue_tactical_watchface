@@ -20,6 +20,10 @@ import Toybox.Complications;
 const WEEKDAYS = ["", "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const FACE_INK = 0xCCD1B8;
 const FACE_BG = 0x080A07;
+// MIP artwork is converted to a warm monochrome ramp in tools/build_art.py.
+// Keep these live-text colours on that same ramp.
+const MIP_FACE_INK = 0xE2DCC7;
+const MIP_FACE_BG = 0x0D0D0C;
 
 // Measured clockwise-from-12 angles of the unmodified supplied hand artwork.
 const HOUR_BASE_ANGLE = 350.0;
@@ -449,7 +453,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         var info = Time.Gregorian.info(Time.now(), Time.FORMAT_SHORT);
         var wd = info.day_of_week as Number;
         var txt = weekdayAbbr(wd) + " " + (info.day as Number).toString();
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(DATE_X * _k),
                     Math.round(DATE_Y * _k),
                     _fDate, txt,
@@ -457,7 +461,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     }
 
     function drawSunReadout(dc as Dc) as Void {
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(SUN_X * _k),
                     Math.round(SUN_Y * _k),
                     _fSun, sunReadout(),
@@ -474,7 +478,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         }
         var comp = getComplication(_slotDateId);
         var txt = fitText(dc, complicationValue(_slotDateId, comp), _fDate, 182.94 * _k);
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(DATE_X * _k),
                     Math.round(DATE_Y * _k),
                     _fDate, txt,
@@ -492,11 +496,11 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
         // Hide the printed UTC label and the original battery row; every
         // selected sub-dial complication gets its own label and single value.
-        dc.setColor(FACE_BG, FACE_BG);
+        dc.setColor(faceBg(), faceBg());
         fillDesignRect(dc, 460.69, 628.01, 102.62, 49.08);
         fillDesignRect(dc, 431.69, 745.13, 165.09, 50.2);
 
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         if (label.length() > 0) {
             var l = fitText(dc, label, _fSun, 200.78 * _k);
             dc.drawText(Math.round(SUBDIAL_X * _k),
@@ -531,7 +535,7 @@ class TacticalWatchFace extends WatchUi.WatchFace {
             txt = label + " " + value;
         }
         txt = fitText(dc, txt, _fSun, 368.1 * _k);
-        dc.setColor(FACE_INK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(faceInk(), Graphics.COLOR_TRANSPARENT);
         dc.drawText(Math.round(SUN_X * _k),
                     Math.round(SUN_Y * _k),
                     _fSun, txt,
@@ -542,6 +546,14 @@ class TacticalWatchFace extends WatchUi.WatchFace {
         dc.fillRectangle(Math.round(x * _k), Math.round(y * _k),
                          Math.max(1, Math.round(w * _k)),
                          Math.max(1, Math.round(h * _k)));
+    }
+
+    function faceInk() as Number {
+        return _w <= 280 ? MIP_FACE_INK : FACE_INK;
+    }
+
+    function faceBg() as Number {
+        return _w <= 280 ? MIP_FACE_BG : FACE_BG;
     }
 
     // Garmin's own Roboto Condensed (regular weight) vector font.  Keep a

@@ -99,7 +99,7 @@ def resize_rgba(im, width, height, harden_alpha=False):
 
 
 def tint_lume_edge(im):
-    """Use the palette's olive midtone on the lume's antialiased boundary."""
+    """Prime the lume's antialiased boundary with a midtone for the MIP pass."""
     arr = np.asarray(im.convert("RGBA")).astype(np.float32)
     lum = arr[:, :, :3] @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
     edge = (arr[:, :, 3] > 128) & (lum > 110) & (lum < 165)
@@ -108,7 +108,7 @@ def tint_lume_edge(im):
 
 
 def tint_silhouette_edge(im):
-    """Use the palette's dark olive midtone around the outer hand edge."""
+    """Prime the outer hand edge with a darker midtone for the MIP pass."""
     arr = np.asarray(im.convert("RGBA")).astype(np.float32)
     opaque = arr[:, :, 3] > 128
     padded = np.pad(opaque, 1, mode="constant", constant_values=False)
@@ -120,6 +120,27 @@ def tint_silhouette_edge(im):
                                        1 + dx:1 + dx + opaque.shape[1]]
     edge = opaque & ~neighbours
     arr[:, :, :3][edge] = np.array([85, 85, 0], dtype=np.float32)
+    return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
+
+
+def mip_monochrome(im, brighten_red=False):
+    """Convert the MIP artwork to a single warm-ivory luminance ramp.
+
+    The AMOLED artwork keeps its colour.  The 64-colour Solar MIP screens get
+    one warm grayscale ramp instead, with a little lift so the pale dial ink
+    stays the brightest element.  The second hand's former red tip is mapped
+    to the top of the ramp so it remains immediately readable without hue.
+    """
+    arr = np.asarray(im.convert("RGBA")).astype(np.float32)
+    rgb = arr[:, :, :3]
+    lum = rgb[:, :, :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    lifted = np.clip(lum * 1.08 + 3.0, 0.0, 255.0)
+    if brighten_red:
+        redness = np.clip((rgb[:, :, 0] - rgb[:, :, 1]) / 80.0, 0.0, 1.0)
+        lifted = lifted * (1.0 - redness) + 235.0 * redness
+    arr[:, :, 0] = lifted
+    arr[:, :, 1] = lifted * 0.975
+    arr[:, :, 2] = lifted * 0.88
     return Image.fromarray(np.uint8(np.clip(arr + 0.5, 0, 255)))
 
 
@@ -155,6 +176,7 @@ def build_hands(width):
         if width <= 280:
             resized = tint_lume_edge(resized)
             resized = tint_silhouette_edge(resized)
+            resized = mip_monochrome(resized, spec["id"] == "SecondHand")
         resized.save(target / (spec["file"].replace("_hand.webp", "_hand.png")), optimize=True)
         print("  %-6s %dx%d" % (spec["id"], out_w, out_h))
 
@@ -168,7 +190,10 @@ def main():
     for width in D.SCREEN_WIDTHS:
         target = D.resource_dir(width) / "drawables"
         target.mkdir(parents=True, exist_ok=True)
-        view_base.resize((width, width), Image.Resampling.LANCZOS).save(target / "face_base.png", optimize=True)
+        face = view_base.resize((width, width), Image.Resampling.LANCZOS)
+        if width <= 280:
+            face = mip_monochrome(face)
+        face.save(target / "face_base.png", optimize=True)
         print("built %dpx face background" % width)
         build_hands(width)
         write_drawables_xml(width, width == D.DEFAULT_WIDTH)
