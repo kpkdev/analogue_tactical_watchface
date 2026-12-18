@@ -14,7 +14,6 @@ import Toybox.System;
 import Toybox.Math;
 import Toybox.Time;
 import Toybox.Lang;
-import Toybox.Timer;
 import Toybox.Complications;
 
 const WEEKDAYS = ["", "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -159,7 +158,6 @@ class SlotHighlight extends WatchUi.Drawable {
 
 class TacticalWatchFace extends WatchUi.WatchFace {
 
-    private var _timer;
     private var _lastMinute = -1;
     private var _sleep = false;
     private var _secMode = SEC_MODE_ON;
@@ -196,7 +194,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function initialize() {
         WatchFace.initialize();
-        _timer = new Timer.Timer();
     }
 
     function onLayout(dc as Dc) as Void {
@@ -409,19 +406,13 @@ class TacticalWatchFace extends WatchUi.WatchFace {
 
     function onShow() as Void {
         if (!_sleep) {
-            _timer.start(method(:onTimer), 1000, true);
             startGestureWindow();
         }
         WatchUi.requestUpdate();
     }
 
-    function onHide() as Void {
-        _timer.stop();
-    }
-
     function onEnterSleep() as Void {
         _sleep = true;
-        _timer.stop();
         _cacheDirty = true;
         WatchUi.requestUpdate();
     }
@@ -429,7 +420,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     function onExitSleep() as Void {
         _sleep = false;
         startGestureWindow();
-        _timer.start(method(:onTimer), 1000, true);
         _cacheDirty = true;
         WatchUi.requestUpdate();
     }
@@ -437,19 +427,6 @@ class TacticalWatchFace extends WatchUi.WatchFace {
     function onCompChange(id as Complications.Id) as Void {
         _cacheDirty = true;
         WatchUi.requestUpdate();
-    }
-
-    // Repaint every second only while the second hand is enabled; otherwise
-    // the face only needs a repaint when the minute ticks over.
-    function onTimer() as Void {
-        if (_sleep) {
-            return;
-        }
-        var ct = System.getClockTime();
-        if (_secMode != SEC_MODE_OFF or ct.min != _lastMinute) {
-            _lastMinute = ct.min;
-            WatchUi.requestUpdate();
-        }
     }
 
     function readSettings() as Void {
